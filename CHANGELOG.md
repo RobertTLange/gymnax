@@ -10,14 +10,14 @@
 
 - Fixed `GymnaxToGymWrapper` metadata leaking between environments and into
   `gymnasium.Env`. Each instance owns its metadata dictionary and render modes
-  while preserving inherited metadata values.
+  while preserving inherited metadata values (#131).
 
 - Fixed `GymnaxToVectorGymWrapper.reset` to accept one seed per environment as a
   list, tuple or array; integer seeds behave as before. A seed sequence whose
   length differs from `num_envs` (including an empty list, previously treated
   as seed 0) now raises `ValueError` (#128).
 
-Thanks to @Sivadheeraj5356 for all three contributions!
+Thanks to @Sivadheeraj5356 for all four contributions!
 
 ### [v1.1.0] - 22/11/2026
 
