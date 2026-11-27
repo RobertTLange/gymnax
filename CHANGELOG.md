@@ -1,7 +1,7 @@
 ### [Unreleased] - TBD
 
 - Fixed Gymnasium conversion of multidimensional `Box` spaces whose array
-  bounds broadcast to the declared shape, such as row or column bounds.
+  bounds broadcast to the declared shape, such as row or column bounds (#130).
 
 - Fixed Brax PPO network initialization for environments such as
   `PointRobot-misc` by exposing `action_size`, `observation_size`, and `backend`
@@ -13,7 +13,7 @@
   length differs from `num_envs` (including an empty list, previously treated
   as seed 0) now raises `ValueError` (#128).
 
-Thanks to @Sivadheeraj5356 for both contributions!
+Thanks to @Sivadheeraj5356 for all three contributions!
 
 ### [v1.1.0] - 22/11/2026
 
