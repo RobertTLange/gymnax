@@ -19,6 +19,12 @@
 
 Thanks to @Sivadheeraj5356 for all four contributions!
 
+- Fixed `import gymnax` starting JAX's backend. FrozenLake and Snake built their
+  direction tables as JAX arrays at module import, after which start-up options
+  such as `jax_num_cpu_devices` or XLA flags could no longer be set. The tables
+  are now tuples, and `snake.DIRECTIONS` is a tuple of `(row, col)` pairs
+  rather than an array (#132). Thanks to @YannBerthelot!
+
 ### [v1.1.0] - 22/11/2026
 
 - Added a documentation website at
