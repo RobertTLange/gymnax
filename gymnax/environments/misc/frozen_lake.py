@@ -24,7 +24,9 @@ _MAPS = {
         "FFFHFFFG",
     ),
 }
-_DIRECTIONS = jnp.array(((0, -1), (1, 0), (0, 1), (-1, 0)))
+# A tuple, not a JAX array: building one at import would start JAX, after
+# which start-up options such as jax_num_cpu_devices can no longer be set.
+_DIRECTIONS = ((0, -1), (1, 0), (0, 1), (-1, 0))
 
 
 @struct.dataclass
@@ -132,7 +134,7 @@ class FrozenLake(environment.Environment[EnvState, EnvParams]):
         """Advance one transition before the base autoreset operation."""
         action, probability = self._transition_action(key, action)
         row, col = divmod(state.position, self.ncol)
-        direction = _DIRECTIONS[action]
+        direction = jnp.asarray(_DIRECTIONS)[action]
         row = jnp.clip(row + direction[0], 0, self.nrow - 1)
         col = jnp.clip(col + direction[1], 0, self.ncol - 1)
         position = row * self.ncol + col

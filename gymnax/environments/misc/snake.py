@@ -11,7 +11,9 @@ from jax.custom_batching import custom_vmap
 from gymnax.environments import environment, spaces
 
 # Actions: 0=up, 1=right, 2=down, 3=left. Vectors are (row, col).
-DIRECTIONS = jnp.array([[-1, 0], [0, 1], [1, 0], [0, -1]], dtype=jnp.int32)
+# A tuple, not a JAX array: building one at import would start JAX, after
+# which start-up options such as jax_num_cpu_devices can no longer be set.
+DIRECTIONS = ((-1, 0), (0, 1), (1, 0), (0, -1))
 
 
 @struct.dataclass
@@ -154,7 +156,7 @@ class Snake(environment.Environment[EnvState, EnvParams]):
         direction = jnp.where(reverse, state.direction, action)
 
         bounds = jnp.array([self.height, self.width], dtype=jnp.int32)
-        new_head = state.head + DIRECTIONS[direction]
+        new_head = state.head + jnp.asarray(DIRECTIONS, dtype=jnp.int32)[direction]
         out_of_bounds = jnp.logical_or(
             jnp.any(new_head < 0), jnp.any(new_head >= bounds)
         )
