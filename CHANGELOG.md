@@ -1,5 +1,9 @@
 ### [Unreleased] - TBD
 
+- Fixed `MNISTBandit-bsuite` images being corrupted by the MNIST loader: pixel
+  bytes above 127 were read as signed integers and wrapped to negative values,
+  so observations fell outside the declared `[0, 1]` observation space.
+
 - Fixed Gymnasium conversion of multidimensional `Box` spaces whose array
   bounds broadcast to the declared shape, such as row or column bounds.
 
