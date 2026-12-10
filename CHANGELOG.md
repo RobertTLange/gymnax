@@ -16,8 +16,9 @@
   list, tuple or array; integer seeds behave as before. A seed sequence whose
   length differs from `num_envs` (including an empty list, previously treated
   as seed 0) now raises `ValueError` (#128).
+
 - Fixed the `MemoryChain-bsuite` observation space lower bound from `0` to `-1`,
-  so context bits encoded as `-1` lie inside the declared `Box`.
+  so context bits encoded as `-1` lie inside the declared `Box` (#134).
 
 Thanks to @Sivadheeraj5356 for both contributions!
 
