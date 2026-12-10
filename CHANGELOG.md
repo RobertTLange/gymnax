@@ -1,5 +1,13 @@
 ### [Unreleased] - TBD
 
+- Fixed `Seaquest-MinAtar` parity with upstream MinAtar: surfacing with zero
+  divers now terminates without refilling oxygen or ramping difficulty, diver
+  pickup and enemy submarine firing follow upstream's reverse-order iteration,
+  enemy bullet collisions only apply to moving enemies, multi-entity same-cell
+  bullet collisions pair 1-to-1, and JAX x64 dtype scatter warnings are
+  eliminated. Added full NumPy sub-step, observation, `jit`, and `vmap` parity
+  tests.
+
 - Fixed `MNISTBandit-bsuite` images being corrupted by the MNIST loader: pixel
   bytes above 127 were read as signed integers and wrapped to negative values,
   so observations fell outside the declared `[0, 1]` observation space (#133).
