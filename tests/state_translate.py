@@ -1,6 +1,7 @@
 """Helper functions to translate gym state to JAX state."""
 
 import jax.numpy as jnp
+import numpy as np
 
 from gymnax.environments.bsuite import (
     bandit,
@@ -18,7 +19,14 @@ from gymnax.environments.classic_control import (
     mountain_car,
     pendulum,
 )
-from gymnax.environments.minatar import asterix, breakout, freeway, space_invaders
+from gymnax.environments.minatar import (
+    asterix,
+    breakout,
+    freeway,
+    seaquest,
+    space_invaders,
+)
+from gymnax.environments.minatar.seaquest_helpers import MAX_ENTITIES
 
 
 def np_state_to_jax(env, env_name: str = "Pendulum-v1", get_jax: bool = False):
@@ -46,7 +54,7 @@ def np_state_to_jax(env, env_name: str = "Pendulum-v1", get_jax: bool = False):
         "Asterix-MinAtar",
         "Breakout-MinAtar",
         "Freeway-MinAtar",
-        # "Seaquest-MinAtar",
+        "Seaquest-MinAtar",
         "SpaceInvaders-MinAtar",
     ]:
         state_gym_to_jax = minatar_np_to_jax(env, env_name, get_jax)
@@ -229,51 +237,51 @@ def minatar_np_to_jax(env, env_name: str = "Asterix-MinAtar", get_jax: bool = Fa
         }
         if get_jax:
             return freeway.EnvState(**state_gym_to_jax)
-    # elif env_name == "Seaquest-MinAtar":
-    #   f_bullets = np.zeros((100, 3))
-    #   for i, f_b in enumerate(env.env.f_bullets):
-    #     f_bullets[i] = f_b
-    #   e_bullets = np.zeros((100, 3))
-    #   for i, e_b in enumerate(env.env.e_bullets):
-    #     e_bullets[i] = e_b
-    #   e_fish = np.zeros((100, 5))
-    #   for i, e_f in enumerate(env.env.e_fish):
-    #     e_fish[i] = e_f + [10]
-    #   e_subs = np.zeros((100, 5))
-    #   for i, e_s in enumerate(env.env.e_subs):
-    #     e_subs[i] = e_s
-    #   divers = np.zeros((100, 4))
-    #   for i, d in enumerate(env.env.divers):
-    #     divers[i] = d
+    elif env_name == "Seaquest-MinAtar":
+        f_bullets = np.zeros((MAX_ENTITIES, 3), dtype=np.int32)
+        for i, f_b in enumerate(env.env.f_bullets):
+            f_bullets[i] = f_b
+        e_bullets = np.zeros((MAX_ENTITIES, 3), dtype=np.int32)
+        for i, e_b in enumerate(env.env.e_bullets):
+            e_bullets[i] = e_b
+        e_fish = np.zeros((MAX_ENTITIES, 4), dtype=np.int32)
+        for i, e_f in enumerate(env.env.e_fish):
+            e_fish[i] = e_f
+        e_subs = np.zeros((MAX_ENTITIES, 5), dtype=np.int32)
+        for i, e_s in enumerate(env.env.e_subs):
+            e_subs[i] = e_s
+        divers = np.zeros((MAX_ENTITIES, 4), dtype=np.int32)
+        for i, d in enumerate(env.env.divers):
+            divers[i] = d
 
-    #   state_gym_to_jax = {
-    #       "oxygen": env.env.oxygen,
-    #       "sub_x": env.env.sub_x,
-    #       "sub_y": env.env.sub_y,
-    #       "sub_or": env.env.sub_or,
-    #       "f_bullet_count": len(env.env.f_bullets),
-    #       "f_bullets": f_bullets,
-    #       "e_bullet_count": len(env.env.e_bullets),
-    #       "e_bullets": e_bullets,
-    #       "e_fish_count": len(env.env.e_fish),
-    #       "e_fish": e_fish,
-    #       "e_subs_count": len(env.env.e_subs),
-    #       "e_subs": e_subs,
-    #       "diver_count": env.env.diver_count,
-    #       "divers": divers,
-    #       "e_spawn_speed": env.env.e_spawn_speed,
-    #       "e_spawn_timer": env.env.e_spawn_timer,
-    #       "d_spawn_timer": env.env.d_spawn_timer,
-    #       "move_speed": env.env.move_speed,
-    #       "ramp_index": env.env.ramp_index,
-    #       "shot_timer": env.env.shot_timer,
-    #       "surface": env.env.surface,
-    #       "time": 0,
-    #       "terminal": 0,
-    #   }
-    #   if get_jax:
-
-    #     return seaquest.EnvState(**state_gym_to_jax)
+        state_gym_to_jax = {
+            "oxygen": jnp.array(env.env.oxygen, dtype=jnp.int32),
+            "sub_x": jnp.array(env.env.sub_x, dtype=jnp.int32),
+            "sub_y": jnp.array(env.env.sub_y, dtype=jnp.int32),
+            "sub_or": jnp.array(bool(env.env.sub_or)),
+            "f_bullet_count": jnp.array(len(env.env.f_bullets), dtype=jnp.int32),
+            "f_bullets": jnp.array(f_bullets, dtype=jnp.int32),
+            "e_bullet_count": jnp.array(len(env.env.e_bullets), dtype=jnp.int32),
+            "e_bullets": jnp.array(e_bullets, dtype=jnp.int32),
+            "e_fish_count": jnp.array(len(env.env.e_fish), dtype=jnp.int32),
+            "e_fish": jnp.array(e_fish, dtype=jnp.int32),
+            "e_subs_count": jnp.array(len(env.env.e_subs), dtype=jnp.int32),
+            "e_subs": jnp.array(e_subs, dtype=jnp.int32),
+            "diver_count": jnp.array(env.env.diver_count, dtype=jnp.int32),
+            "divers_count": jnp.array(len(env.env.divers), dtype=jnp.int32),
+            "divers": jnp.array(divers, dtype=jnp.int32),
+            "e_spawn_speed": jnp.array(env.env.e_spawn_speed, dtype=jnp.int32),
+            "e_spawn_timer": jnp.array(env.env.e_spawn_timer, dtype=jnp.int32),
+            "d_spawn_timer": jnp.array(env.env.d_spawn_timer, dtype=jnp.int32),
+            "move_speed": jnp.array(env.env.move_speed, dtype=jnp.int32),
+            "ramp_index": jnp.array(env.env.ramp_index, dtype=jnp.int32),
+            "shot_timer": jnp.array(env.env.shot_timer, dtype=jnp.int32),
+            "surface": jnp.array(bool(env.env.surface)),
+            "time": jnp.array(0, dtype=jnp.int32),
+            "terminal": jnp.array(bool(env.env.terminal)),
+        }
+        if get_jax:
+            return seaquest.EnvState(**state_gym_to_jax)
     elif env_name == "SpaceInvaders-MinAtar":
         state_gym_to_jax = {
             "pos": env.env.pos,
