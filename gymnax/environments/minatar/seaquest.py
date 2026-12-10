@@ -11,13 +11,14 @@ from gymnax.environments.minatar.seaquest_helpers import (
     BOARD_SIZE,
     MAX_ENTITIES,
     active_mask,
+    advance_entities,
     append,
     append_many,
     collide_bullets,
     compact,
     draw_entities,
+    match_collisions,
     move_bullets,
-    move_entities,
 )
 
 
@@ -131,13 +132,10 @@ def _hits_sub(entities: jax.Array, count: jax.Array, state: EnvState) -> jax.Arr
     return jnp.any(active & at_sub)
 
 
-def _pick_up_divers(
-    active: jax.Array, at_sub: jax.Array, diver_count: jax.Array
-) -> jax.Array:
-    """Select at most the remaining diver capacity in stable buffer order."""
-    candidates = active & at_sub
-    rank = jnp.cumsum(candidates.astype(jnp.int32)) - 1
-    return candidates & (rank < jnp.maximum(6 - diver_count, 0))
+def _pick_up_divers(candidates: jax.Array, diver_count: jax.Array) -> jax.Array:
+    """Select at most the remaining diver capacity in reverse buffer order."""
+    rev_rank = jnp.cumsum(candidates[::-1].astype(jnp.int32))[::-1] - 1
+    return candidates & (rev_rank < jnp.maximum(6 - diver_count, 0))
 
 
 class MinSeaquest(environment.Environment[EnvState, EnvParams]):
@@ -186,8 +184,8 @@ class MinSeaquest(environment.Environment[EnvState, EnvParams]):
     def __init__(self, use_minimal_action_set: bool = True):
         super().__init__()
         self.obs_shape = (BOARD_SIZE, BOARD_SIZE, 10)
-        self.full_action_set = jnp.arange(6)
-        self.minimal_action_set = jnp.arange(6)
+        self.full_action_set = jnp.arange(6, dtype=jnp.int32)
+        self.minimal_action_set = jnp.arange(6, dtype=jnp.int32)
         self.action_set = (
             self.minimal_action_set if use_minimal_action_set else self.full_action_set
         )
@@ -244,8 +242,8 @@ class MinSeaquest(environment.Environment[EnvState, EnvParams]):
         enemy_values = jax.random.uniform(enemy_choice_key, shape=(2,))
         enemy_direction = enemy_values[0] < 0.5
         enemy_is_sub = enemy_values[1] < (1.0 / 3.0)
-        enemy_y = jax.random.randint(enemy_y_key, (), 1, 9)
-        enemy_x = jnp.where(enemy_direction, 0, 9)
+        enemy_y = jax.random.randint(enemy_y_key, (), 1, 9, dtype=jnp.int32)
+        enemy_x = jnp.where(enemy_direction, 0, 9).astype(jnp.int32)
         opposing_sub = (
             active_mask(state.e_subs_count)
             & (state.e_subs[:, 1] == enemy_y)
@@ -265,7 +263,8 @@ class MinSeaquest(environment.Environment[EnvState, EnvParams]):
                 enemy_direction,
                 state.move_speed,
                 params.enemy_shot_interval,
-            ]
+            ],
+            dtype=jnp.int32,
         )
         fish = enemy[:4]
         subs, sub_count = append(
@@ -277,14 +276,15 @@ class MinSeaquest(environment.Environment[EnvState, EnvParams]):
 
         diver_direction_key, diver_y_key = jax.random.split(key_diver)
         diver_direction = jax.random.bernoulli(diver_direction_key)
-        diver_y = jax.random.randint(diver_y_key, (), 1, 9)
+        diver_y = jax.random.randint(diver_y_key, (), 1, 9, dtype=jnp.int32)
         diver = jnp.array(
             [
                 jnp.where(diver_direction, 0, 9),
                 diver_y,
                 diver_direction,
                 params.diver_move_interval,
-            ]
+            ],
+            dtype=jnp.int32,
         )
         divers, divers_count = append(
             state.divers, state.divers_count, diver, state.d_spawn_timer == 0
@@ -300,7 +300,9 @@ class MinSeaquest(environment.Environment[EnvState, EnvParams]):
                 spawning_enemy, state.e_spawn_speed, state.e_spawn_timer
             ),
             d_spawn_timer=jnp.where(
-                state.d_spawn_timer == 0, params.diver_spawn_speed, state.d_spawn_timer
+                state.d_spawn_timer == 0,
+                jnp.asarray(params.diver_spawn_speed, dtype=jnp.int32),
+                state.d_spawn_timer,
             ),
         )
 
@@ -321,7 +323,7 @@ class MinSeaquest(environment.Environment[EnvState, EnvParams]):
         sub_y = jnp.where(is_down, jnp.minimum(8, sub_y + 1), sub_y)
         sub_or = jnp.where(is_left, False, jnp.where(is_right, True, state.sub_or))
         can_fire = is_fire & (state.shot_timer == 0)
-        bullet = jnp.array([sub_x, sub_y, sub_or])
+        bullet = jnp.array([sub_x, sub_y, sub_or], dtype=jnp.int32)
         bullets, bullet_count = append(
             state.f_bullets, state.f_bullet_count, bullet, can_fire
         )
@@ -331,7 +333,11 @@ class MinSeaquest(environment.Environment[EnvState, EnvParams]):
             sub_or=sub_or,
             f_bullets=bullets,
             f_bullet_count=bullet_count,
-            shot_timer=jnp.where(can_fire, params.shot_cool_down, state.shot_timer),
+            shot_timer=jnp.where(
+                can_fire,
+                jnp.asarray(params.shot_cool_down, dtype=jnp.int32),
+                state.shot_timer,
+            ),
         )
 
     def _step_friendly_bullets(self, state: EnvState) -> tuple[EnvState, jax.Array]:
@@ -353,50 +359,59 @@ class MinSeaquest(environment.Environment[EnvState, EnvParams]):
         ), fish_reward + sub_reward
 
     def _step_divers(self, state: EnvState, params: EnvParams) -> EnvState:
-        """Move the divers and pick up those at the player's sub, before and after."""
-        # Diver capacity is deliberately separate from the fixed entity-buffer count.
+        """Move the divers and pick up those at the player's sub in reverse order."""
         active = active_mask(state.divers_count)
-        at_sub = (state.divers[:, 0] == state.sub_x) & (
+        at_sub_before = (state.divers[:, 0] == state.sub_x) & (
             state.divers[:, 1] == state.sub_y
         )
-        pick_up = _pick_up_divers(active, at_sub, state.diver_count)
-        divers, divers_count = compact(state.divers, active & ~pick_up)
-        rescued = state.diver_count + jnp.sum(pick_up, dtype=jnp.int32)
-        divers, divers_count = move_entities(
-            divers, divers_count, params.diver_move_interval
+        moved_divers, moved, in_bounds = advance_entities(
+            state.divers, state.divers_count, params.diver_move_interval
         )
-        active = active_mask(divers_count)
-        at_sub = (divers[:, 0] == state.sub_x) & (divers[:, 1] == state.sub_y)
-        pick_up = _pick_up_divers(active, at_sub, rescued)
-        divers, divers_count = compact(divers, active & ~pick_up)
+        at_sub_after = (
+            moved
+            & in_bounds
+            & (moved_divers[:, 0] == state.sub_x)
+            & (moved_divers[:, 1] == state.sub_y)
+        )
+        candidates = active & (at_sub_before | at_sub_after)
+        pick_up = _pick_up_divers(candidates, state.diver_count)
+        divers, divers_count = compact(moved_divers, active & ~pick_up & in_bounds)
         return state.replace(
             divers=divers,
             divers_count=divers_count,
-            diver_count=rescue_count(rescued, pick_up),
+            diver_count=state.diver_count + jnp.sum(pick_up, dtype=jnp.int32),
         )
 
     def _step_enemy_subs(
         self, state: EnvState, params: EnvParams
     ) -> tuple[EnvState, jax.Array, jax.Array]:
         """Move the enemy subs, let them shoot and check hits and collisions."""
+        active = active_mask(state.e_subs_count)
         terminal_before = _hits_sub(state.e_subs, state.e_subs_count, state)
-        subs, sub_count = move_entities(
+        subs, moved, in_bounds = advance_entities(
             state.e_subs, state.e_subs_count, state.move_speed
         )
-        terminal_after = _hits_sub(subs, sub_count, state)
-        bullets, bullet_count, subs, sub_count, reward = collide_bullets(
-            state.f_bullets, state.f_bullet_count, subs, sub_count
+        at_sub_after = (subs[:, 0] == state.sub_x) & (subs[:, 1] == state.sub_y)
+        surviving = active & in_bounds
+        terminal_after = jnp.any(surviving & moved & at_sub_after)
+        eligible_for_hit = surviving & moved & ~at_sub_after
+        bullet_active = active_mask(state.f_bullet_count)
+        sub_hit, bullet_hit, reward = match_collisions(
+            subs, eligible_for_hit, state.f_bullets, bullet_active
         )
-        active = active_mask(sub_count)
         shoots = active & (subs[:, 4] == 0)
         next_shot_timer = jnp.where(
-            shoots, params.enemy_shot_interval, jnp.maximum(subs[:, 4] - 1, 0)
+            shoots,
+            jnp.asarray(params.enemy_shot_interval, dtype=jnp.int32),
+            jnp.maximum(subs[:, 4] - 1, 0),
         )
         subs = subs.at[:, 4].set(next_shot_timer)
         shots = subs[:, :3]
         enemy_bullets, enemy_bullet_count = append_many(
-            state.e_bullets, state.e_bullet_count, shots, shoots
+            state.e_bullets, state.e_bullet_count, shots[::-1], shoots[::-1]
         )
+        subs, sub_count = compact(subs, surviving & ~sub_hit)
+        bullets, bullet_count = compact(state.f_bullets, bullet_active & ~bullet_hit)
         return (
             state.replace(
                 f_bullets=bullets,
@@ -422,14 +437,21 @@ class MinSeaquest(environment.Environment[EnvState, EnvParams]):
         self, state: EnvState
     ) -> tuple[EnvState, jax.Array, jax.Array]:
         """Move the enemy fish and check bullet hits and collisions with the sub."""
+        active = active_mask(state.e_fish_count)
         terminal_before = _hits_sub(state.e_fish, state.e_fish_count, state)
-        fish, fish_count = move_entities(
+        fish, moved, in_bounds = advance_entities(
             state.e_fish, state.e_fish_count, state.move_speed
         )
-        terminal_after = _hits_sub(fish, fish_count, state)
-        bullets, bullet_count, fish, fish_count, reward = collide_bullets(
-            state.f_bullets, state.f_bullet_count, fish, fish_count
+        at_sub_after = (fish[:, 0] == state.sub_x) & (fish[:, 1] == state.sub_y)
+        surviving = active & in_bounds
+        terminal_after = jnp.any(surviving & moved & at_sub_after)
+        eligible_for_hit = surviving & moved & ~at_sub_after
+        bullet_active = active_mask(state.f_bullet_count)
+        fish_hit, bullet_hit, reward = match_collisions(
+            fish, eligible_for_hit, state.f_bullets, bullet_active
         )
+        fish, fish_count = compact(fish, surviving & ~fish_hit)
+        bullets, bullet_count = compact(state.f_bullets, bullet_active & ~bullet_hit)
         return (
             state.replace(
                 f_bullets=bullets,
@@ -455,16 +477,19 @@ class MinSeaquest(environment.Environment[EnvState, EnvParams]):
         oxygen = jnp.where(underwater, state.oxygen - 1, state.oxygen)
         surfacing = ~underwater & ~state.surface
         no_divers = surfacing & (state.diver_count == 0)
+        do_surface = surfacing & ~no_divers
         full_rescue = state.diver_count == 6
         surface_reward = jnp.where(
-            surfacing & full_rescue, state.oxygen * 10 // params.max_oxygen, 0
+            do_surface & full_rescue, state.oxygen * 10 // params.max_oxygen, 0
         )
         divers_after_surface = jnp.where(full_rescue, -1, state.diver_count - 1)
-        diver_count = jnp.where(surfacing, divers_after_surface, state.diver_count)
-        oxygen = jnp.where(surfacing, params.max_oxygen, oxygen)
+        diver_count = jnp.where(do_surface, divers_after_surface, state.diver_count)
+        oxygen = jnp.where(
+            do_surface, jnp.asarray(params.max_oxygen, dtype=jnp.int32), oxygen
+        )
         should_ramp = (
             params.ramping
-            & surfacing
+            & do_surface
             & ((state.e_spawn_speed > 1) | (state.move_speed > 2))
         )
         move_speed = jnp.where(
@@ -483,7 +508,7 @@ class MinSeaquest(environment.Environment[EnvState, EnvParams]):
                 oxygen=oxygen,
                 diver_count=diver_count,
                 surface=jnp.where(
-                    underwater, False, jnp.where(surfacing, True, state.surface)
+                    underwater, False, jnp.where(do_surface, True, state.surface)
                 ),
                 e_spawn_speed=spawn_speed,
                 move_speed=move_speed,
@@ -604,8 +629,3 @@ class MinSeaquest(environment.Environment[EnvState, EnvParams]):
                 "terminal": spaces.Discrete(2),
             }
         )
-
-
-def rescue_count(rescued: jax.Array, picked_up: jax.Array) -> jax.Array:
-    """Add the picked-up divers to the carried count, capped at six."""
-    return jnp.minimum(6, rescued + jnp.sum(picked_up, dtype=jnp.int32))
