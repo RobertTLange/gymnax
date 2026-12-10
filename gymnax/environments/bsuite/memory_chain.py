@@ -180,7 +180,7 @@ class MemoryChain(environment.Environment[EnvState, EnvParams]):
     def observation_space(self, params: EnvParams) -> spaces.Box:
         """Observation space of the environment."""
         return spaces.Box(
-            0,
+            -1,
             2 * self.num_bits,
             (self.num_bits + 2,),
             jnp.float32,
