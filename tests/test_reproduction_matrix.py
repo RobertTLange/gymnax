@@ -1,5 +1,7 @@
 """Baseline reproduction-matrix smoke tests for supported integrations."""
 
+import warnings
+
 import jax
 import jax.numpy as jnp
 import numpy as np
@@ -112,3 +114,31 @@ def test_acrobot_jitted_step_under_x64():
     assert done
     assert next_state.time.dtype == jnp.int32
     assert next_state.time == 0
+
+
+@pytest.mark.skipif(not jax.config.x64_enabled, reason="requires JAX x64 mode")
+def test_seaquest_jitted_step_under_x64():
+    """Seaquest preserves int32 entity dtypes without scatter warnings under x64."""
+    env, params = gymnax.make("Seaquest-MinAtar")
+    params = params.replace(max_steps_in_episode=1)
+    key, reset_key, step_key = jax.random.split(jax.random.key(0), 3)
+    _, state = jax.jit(env.reset)(reset_key, params)
+    state = state.replace(
+        e_spawn_timer=jnp.array(0, dtype=jnp.int32),
+        d_spawn_timer=jnp.array(0, dtype=jnp.int32),
+    )
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", FutureWarning)
+        obs, next_state, reward, terminated, truncated, _ = jax.jit(env.step)(
+            step_key, state, jnp.array(5, dtype=jnp.int32), params
+        )
+
+    assert obs.dtype == jnp.float32
+    assert reward.dtype == jnp.float32
+    assert next_state.time.dtype == jnp.int32
+    assert next_state.e_subs.dtype == jnp.int32
+    assert next_state.divers.dtype == jnp.int32
+    assert not bool(terminated)
+    assert bool(truncated)
+    assert int(next_state.time) == 0

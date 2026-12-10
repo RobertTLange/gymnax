@@ -43,6 +43,66 @@ def test_seaquest_reset_matches_numpy():
     helpers.assert_correct_state(reference, ENV_NAME_JAX, state, TOLERANCE)
 
 
+def test_seaquest_spawn_entities_respects_bounds_and_opposing_row_block():
+    """Spawners place entities on rows 1..8 edges and block opposing-direction rows."""
+    environment, params = gymnax.make(ENV_NAME_JAX)
+    _, state = environment.reset(jax.random.key(0), params)
+    spawn_ready = state.replace(
+        e_spawn_timer=jnp.array(0, dtype=jnp.int32),
+        d_spawn_timer=jnp.array(0, dtype=jnp.int32),
+    )
+    keys = jax.random.split(jax.random.key(11), 64)
+    spawn_batch = jax.jit(
+        jax.vmap(
+            lambda k, s: environment._spawn_entities(*jax.random.split(k), s, params),
+            in_axes=(0, None),
+        )
+    )
+
+    out = spawn_batch(keys, spawn_ready)
+    assert jnp.all((out.e_subs_count + out.e_fish_count) == 1)
+    assert jnp.all(out.divers_count == 1)
+    assert jnp.all(out.e_spawn_timer == state.e_spawn_speed)
+    assert jnp.all(out.d_spawn_timer == params.diver_spawn_speed)
+
+    enemy_x = jnp.where(out.e_subs_count == 1, out.e_subs[:, 0, 0], out.e_fish[:, 0, 0])
+    enemy_y = jnp.where(out.e_subs_count == 1, out.e_subs[:, 0, 1], out.e_fish[:, 0, 1])
+    enemy_dir = jnp.where(
+        out.e_subs_count == 1, out.e_subs[:, 0, 2], out.e_fish[:, 0, 2]
+    )
+    assert jnp.all((enemy_y >= 1) & (enemy_y <= 8))
+    assert jnp.all(enemy_x == jnp.where(enemy_dir == 1, 0, 9))
+    assert jnp.all((out.divers[:, 0, 1] >= 1) & (out.divers[:, 0, 1] <= 8))
+    assert jnp.all(out.divers[:, 0, 0] == jnp.where(out.divers[:, 0, 2] == 1, 0, 9))
+
+    # Occupy rows 1..8 with left- and right-moving enemies so all spawns block.
+    rows = jnp.arange(1, 9, dtype=jnp.int32)
+    right_fish = jnp.stack(
+        [jnp.full(8, 4, dtype=jnp.int32), rows, jnp.ones(8, dtype=jnp.int32), rows],
+        axis=1,
+    )
+    left_subs = jnp.stack(
+        [
+            jnp.full(8, 5, dtype=jnp.int32),
+            rows,
+            jnp.zeros(8, dtype=jnp.int32),
+            rows,
+            rows,
+        ],
+        axis=1,
+    )
+    blocked_state = spawn_ready.replace(
+        e_fish=spawn_ready.e_fish.at[:8].set(right_fish),
+        e_fish_count=jnp.array(8, dtype=jnp.int32),
+        e_subs=spawn_ready.e_subs.at[:8].set(left_subs),
+        e_subs_count=jnp.array(8, dtype=jnp.int32),
+    )
+    blocked_out = spawn_batch(keys, blocked_state)
+    assert jnp.all(blocked_out.e_fish_count == 8)
+    assert jnp.all(blocked_out.e_subs_count == 8)
+    assert jnp.all(blocked_out.e_spawn_timer == state.e_spawn_speed)
+
+
 def test_seaquest_firing_creates_and_moves_a_bullet():
     """A fired bullet leaves the right-facing submarine on the next frame."""
     environment, params = gymnax.make(ENV_NAME_JAX)

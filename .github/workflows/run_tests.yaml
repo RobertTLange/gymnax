@@ -83,7 +83,7 @@ jobs:
           enable-cache: true
       - name: Install locked dependencies
         run: uv sync --locked --all-extras
-      - run: uv run python -m pytest -vv tests/test_reproduction_matrix.py -k 'cartpole_jitted_step_under_x64 or acrobot_jitted_step_under_x64'
+      - run: uv run python -m pytest -vv tests/test_reproduction_matrix.py -k 'cartpole_jitted_step_under_x64 or acrobot_jitted_step_under_x64 or seaquest_jitted_step_under_x64'
 
   dependency-range:
     name: ${{ matrix.label }}
