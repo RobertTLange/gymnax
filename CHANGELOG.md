@@ -1,5 +1,9 @@
 ### [Unreleased] - TBD
 
+- Fixed `MNISTBandit-bsuite` images being corrupted by the MNIST loader: pixel
+  bytes above 127 were read as signed integers and wrapped to negative values,
+  so observations fell outside the declared `[0, 1]` observation space (#133).
+
 - Fixed Gymnasium conversion of multidimensional `Box` spaces whose array
   bounds broadcast to the declared shape, such as row or column bounds (#130).
 
@@ -17,7 +21,10 @@
   length differs from `num_envs` (including an empty list, previously treated
   as seed 0) now raises `ValueError` (#128).
 
-Thanks to @Sivadheeraj5356 for all four contributions!
+- Fixed the `MemoryChain-bsuite` observation space lower bound from `0` to `-1`,
+  so context bits encoded as `-1` lie inside the declared `Box` (#134).
+
+Thanks to @Sivadheeraj5356 for all six contributions!
 
 - Fixed `import gymnax` starting JAX's backend. FrozenLake and Snake built their
   direction tables as JAX arrays at module import, after which start-up options

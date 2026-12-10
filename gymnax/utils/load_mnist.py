@@ -57,7 +57,7 @@ def load_mnist(directory="/tmp/mnist"):
     def parse_images(filename):
         with gzip.open(filename, "rb") as fh:
             _, num_data, rows, cols = struct.unpack(">IIII", fh.read(16))
-            return np.array(array.array("B", fh.read()), dtype=np.int8).reshape(
+            return np.array(array.array("B", fh.read()), dtype=np.uint8).reshape(
                 (num_data, rows, cols)
             )
 
