@@ -1,5 +1,12 @@
 ### [Unreleased] - TBD
 
+- Enforced `observation_space` and `state_space` containment across all
+  registered environments (including `final_observation` and JIT-traced
+  `params`), fixed missing `assert` statements in legacy environment tests, and
+  fixed out-of-bounds declarations in `MetaMaze-misc`, `BernoulliBandit-misc`,
+  `PointRobot-misc`, `Pong-misc`, `Asterix-MinAtar`, `Freeway-MinAtar`, and
+  `SpaceInvaders-MinAtar`.
+
 - Fixed `Seaquest-MinAtar` parity with upstream MinAtar: surfacing with zero
   divers now terminates without refilling oxygen or ramping difficulty, diver
   pickup and enemy submarine firing follow upstream's reverse-order iteration,
