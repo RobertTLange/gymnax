@@ -32,7 +32,11 @@
 - Fixed the `MemoryChain-bsuite` observation space lower bound from `0` to `-1`,
   so context bits encoded as `-1` lie inside the declared `Box` (#134).
 
-Thanks to @Sivadheeraj5356 for all six contributions!
+- Fixed the `GaussianBandit-misc` observation space bounds to allow unbounded
+  Gaussian rewards and normalized negative time steps while keeping
+  `observation_space(params)` compatible with `jax.jit` (#136).
+
+Thanks to @Sivadheeraj5356 for all seven contributions!
 
 - Fixed `import gymnax` starting JAX's backend. FrozenLake and Snake built their
   direction tables as JAX arrays at module import, after which start-up options
