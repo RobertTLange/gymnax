@@ -214,12 +214,27 @@ class Pong(environment.Environment[EnvState, EnvParams]):
 
     def state_space(self, params: EnvParams) -> spaces.Dict:
         """State space of the environment."""
+        ball_pos_low = jnp.array(
+            [-jnp.finfo(jnp.float32).max, -params.ball_x_speed], dtype=jnp.float32
+        )
+        ball_pos_high = jnp.array(
+            [self.height, self.width + params.ball_x_speed], dtype=jnp.float32
+        )
+        ball_vel_high = jnp.array(
+            [params.ball_max_y_speed, params.ball_x_speed], dtype=jnp.int32
+        )
         return spaces.Dict(
             {
-                "paddle_centers": spaces.Box(0, self.height, (2,)),
-                "ball_position": spaces.Box(0, self.height, (2,)),
-                "last_ball_position": spaces.Box(0, self.height, (2,)),
-                "ball_velocity": spaces.Box(0, self.height, (2,)),
+                "paddle_centers": spaces.Box(0, self.height, (2,), jnp.float32),
+                "ball_position": spaces.Box(
+                    ball_pos_low, ball_pos_high, (2,), jnp.float32
+                ),
+                "last_ball_position": spaces.Box(
+                    ball_pos_low, ball_pos_high, (2,), jnp.float32
+                ),
+                "ball_velocity": spaces.Box(
+                    -ball_vel_high, ball_vel_high, (2,), jnp.int32
+                ),
                 "time": spaces.Discrete(params.max_steps_in_episode),
                 "terminal": spaces.Discrete(2),
             }

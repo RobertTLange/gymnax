@@ -36,6 +36,8 @@ def test_registered_environment_resets_and_steps_when_jitted(
     env, params = gymnax.make(env_name)
     reset = jax.jit(env.reset)
     step = jax.jit(env.step)
+    obs_contains = jax.jit(lambda p, o: env.observation_space(p).contains(o))
+    state_contains = jax.jit(env.state_space(params).contains)
     key, reset_key, action_key, step_key = jax.random.split(jax.random.key(0), 4)
 
     observation, state = reset(reset_key, params)
@@ -52,6 +54,11 @@ def test_registered_environment_resets_and_steps_when_jitted(
     assert {"terminated", "truncated", "final_observation"} <= info.keys()
     assert done == jnp.logical_or(terminated, truncated)
     assert next_observation.shape == info["final_observation"].shape
+    assert bool(obs_contains(params, observation))
+    assert bool(obs_contains(params, next_observation))
+    assert bool(obs_contains(params, info["final_observation"]))
+    assert bool(state_contains(state))
+    assert bool(state_contains(next_state))
     jax.block_until_ready((next_observation, next_state, reward, done))
 
 

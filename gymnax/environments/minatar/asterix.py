@@ -229,9 +229,14 @@ class MinAsterix(environment.Environment[EnvState, EnvParams]):
                 "spawn_timer": spaces.Discrete(1000),
                 "move_speed": spaces.Discrete(1000),
                 "move_timer": spaces.Discrete(1000),
-                "ramp_timer": spaces.Discrete(1000),
+                "ramp_timer": spaces.Box(-1, params.ramp_interval, (), dtype=jnp.int32),
                 "ramp_index": spaces.Discrete(1000),
-                "entities": spaces.Box(0, 1, (8, 5)),
+                "entities": spaces.Box(
+                    jnp.array([0, 0, 0, 0, 0], dtype=jnp.int32),
+                    jnp.array([9, 8, 1, 1, 1], dtype=jnp.int32),
+                    (8, 5),
+                    dtype=jnp.int32,
+                ),
                 "time": spaces.Discrete(params.max_steps_in_episode),
                 "terminal": spaces.Discrete(2),
             }

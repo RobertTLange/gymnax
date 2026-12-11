@@ -92,8 +92,8 @@ def test_reset():
         key, key_input = jax.random.split(key)
         obs, state = env_gymnax.reset(key_input, env_params)
         # Check state and observation space
-        env_gymnax.state_space(env_params).contains(state)
-        env_gymnax.observation_space(env_params).contains(obs)
+        assert bool(env_gymnax.state_space(env_params).contains(state))
+        assert bool(env_gymnax.observation_space(env_params).contains(obs))
 
 
 def test_get_obs():

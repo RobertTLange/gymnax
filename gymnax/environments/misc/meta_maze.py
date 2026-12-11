@@ -262,14 +262,26 @@ class MetaMaze(environment.Environment[EnvState, EnvParams]):
 
     def observation_space(self, params: EnvParams) -> spaces.Box:
         """Observation space of the environment."""
+        min_reward = jnp.minimum(
+            jnp.minimum(0.0, params.reward),
+            jnp.minimum(params.punishment, params.reward + params.punishment),
+        )
+        max_reward = jnp.maximum(
+            jnp.maximum(0.0, params.reward),
+            jnp.maximum(params.punishment, params.reward + params.punishment),
+        )
+        min_time = jnp.where(params.normalize_time, time_normalization(0.0), 0.0)
+        max_time = jnp.where(
+            params.normalize_time,
+            time_normalization(params.max_steps_in_episode),
+            params.max_steps_in_episode,
+        )
         low = jnp.array(
-            self.rf_size**2 * [0] + self.num_actions * [0] + [0, 0],
+            self.rf_size**2 * [0.0] + self.num_actions * [0.0] + [min_reward, min_time],
             dtype=jnp.float32,
         )
         high = jnp.array(
-            self.rf_size**2 * [1]
-            + self.num_actions * [1]
-            + [1, params.max_steps_in_episode],
+            self.rf_size**2 * [1.0] + self.num_actions * [1.0] + [max_reward, max_time],
             dtype=jnp.float32,
         )
         return spaces.Box(

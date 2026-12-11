@@ -141,7 +141,7 @@ class UmbrellaChain(environment.Environment[EnvState, EnvParams]):
         obs = jnp.zeros(shape=(3 + self.n_distractor,), dtype=jnp.float32)
         obs = obs.at[0].set(state.need_umbrella)
         obs = obs.at[1].set(state.has_umbrella)
-        obs = obs.at[2].set(1 - state.time / params.chain_length)
+        obs = obs.at[2].set(jnp.clip(1.0 - state.time / params.chain_length, 0.0, 1.0))
         obs = obs.at[3:].set(
             jax.random.bernoulli(key, p=0.5, shape=(self.n_distractor,)),
         )
