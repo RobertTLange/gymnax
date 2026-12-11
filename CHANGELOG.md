@@ -5,7 +5,7 @@
   `params`), fixed missing `assert` statements in legacy environment tests, and
   fixed out-of-bounds declarations in `MetaMaze-misc`, `BernoulliBandit-misc`,
   `PointRobot-misc`, `Pong-misc`, `Asterix-MinAtar`, `Freeway-MinAtar`, and
-  `SpaceInvaders-MinAtar`.
+  `SpaceInvaders-MinAtar` (#137).
 
 - Fixed `Seaquest-MinAtar` parity with upstream MinAtar: surfacing with zero
   divers now terminates without refilling oxygen or ramping difficulty, diver
