@@ -143,14 +143,14 @@ class GaussianBandit(environment.Environment[EnvState, EnvParams]):
     def observation_space(self, params: EnvParams) -> spaces.Box:
         """Observation space of the environment."""
         max_reward = jnp.finfo(jnp.float32).max
-        if params.normalize_time:
-            min_time = time_normalization(0.0)
-            max_time = time_normalization(float(params.max_steps_in_episode))
-        else:
-            min_time = 0.0
-            max_time = float(params.max_steps_in_episode)
-        low = jnp.array([-max_reward, 0, 0, min_time], dtype=jnp.float32)
-        high = jnp.array([max_reward, 1, 1, max_time], dtype=jnp.float32)
+        min_time = jnp.where(params.normalize_time, time_normalization(0.0), 0.0)
+        max_time = jnp.where(
+            params.normalize_time,
+            time_normalization(params.max_steps_in_episode),
+            params.max_steps_in_episode,
+        )
+        low = jnp.array([-max_reward, 0.0, 0.0, min_time], dtype=jnp.float32)
+        high = jnp.array([max_reward, 1.0, 1.0, max_time], dtype=jnp.float32)
         return spaces.Box(low, high, (4,), jnp.float32)
 
     def state_space(self, params: EnvParams) -> spaces.Dict:
