@@ -153,19 +153,18 @@ class BernoulliBandit(environment.Environment[EnvState, EnvParams]):
 
     def observation_space(self, params: EnvParams) -> spaces.Box:
         """Observation space of the environment."""
-        norm_start = time_normalization(
-            0.0, params.min_lim, params.max_lim, params.t_max
-        )
-        norm_end = time_normalization(
-            params.max_steps_in_episode, params.min_lim, params.max_lim, params.t_max
-        )
+        t_start = jnp.asarray(0.0, dtype=jnp.float32)
+        t_end = jnp.asarray(params.max_steps_in_episode, dtype=jnp.float32)
+        min_lim = jnp.asarray(params.min_lim, dtype=jnp.float32)
+        max_lim = jnp.asarray(params.max_lim, dtype=jnp.float32)
+        t_max = jnp.asarray(params.t_max, dtype=jnp.float32)
+        norm_start = time_normalization(t_start, min_lim, max_lim, t_max)
+        norm_end = time_normalization(t_end, min_lim, max_lim, t_max)
         min_time = jnp.where(
-            params.normalize_time, jnp.minimum(norm_start, norm_end), 0.0
+            params.normalize_time, jnp.minimum(norm_start, norm_end), t_start
         )
         max_time = jnp.where(
-            params.normalize_time,
-            jnp.maximum(norm_start, norm_end),
-            params.max_steps_in_episode,
+            params.normalize_time, jnp.maximum(norm_start, norm_end), t_end
         )
         low = jnp.array([0.0, 0.0, 0.0, min_time], dtype=jnp.float32)
         high = jnp.array([1.0, 1.0, 1.0, max_time], dtype=jnp.float32)

@@ -221,7 +221,7 @@ class Pong(environment.Environment[EnvState, EnvParams]):
             [self.height, self.width + params.ball_x_speed], dtype=jnp.float32
         )
         ball_vel_high = jnp.array(
-            [params.ball_max_y_speed, params.ball_x_speed], dtype=jnp.float32
+            [params.ball_max_y_speed, params.ball_x_speed], dtype=jnp.int32
         )
         return spaces.Dict(
             {
@@ -233,7 +233,7 @@ class Pong(environment.Environment[EnvState, EnvParams]):
                     ball_pos_low, ball_pos_high, (2,), jnp.float32
                 ),
                 "ball_velocity": spaces.Box(
-                    -ball_vel_high, ball_vel_high, (2,), jnp.float32
+                    -ball_vel_high, ball_vel_high, (2,), jnp.int32
                 ),
                 "time": spaces.Discrete(params.max_steps_in_episode),
                 "terminal": spaces.Discrete(2),
