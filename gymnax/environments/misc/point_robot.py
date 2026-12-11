@@ -201,11 +201,19 @@ class PointRobot(environment.Environment[EnvState, EnvParams]):
 
     def state_space(self, params: EnvParams) -> spaces.Dict:
         """State space of the environment."""
+        max_val = jnp.finfo(jnp.float32).max
         return spaces.Dict(
             {
-                "last_action": spaces.Discrete(self.num_actions),
-                "last_reward": spaces.Discrete(2),
-                "time": spaces.Discrete(params.max_steps_in_episode),
+                "last_action": spaces.Box(
+                    -params.max_force, params.max_force, (2,), jnp.float32
+                ),
+                "last_reward": spaces.Box(-max_val, max_val, (), jnp.float32),
+                "pos": spaces.Box(-max_val, max_val, (2,), jnp.float32),
+                "goal": spaces.Box(
+                    -params.circle_radius, params.circle_radius, (2,), jnp.float32
+                ),
+                "goals_reached": spaces.Discrete(params.max_steps_in_episode + 1),
+                "time": spaces.Discrete(params.max_steps_in_episode + 1),
             }
         )
 

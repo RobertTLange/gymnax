@@ -202,8 +202,13 @@ class MinFreeway(environment.Environment[EnvState, EnvParams]):
         return spaces.Dict(
             {
                 "pos": spaces.Discrete(10),
-                "cars": spaces.Box(0, 1, jnp.zeros((8, 4)), dtype=jnp.int32),
-                "move_timer": spaces.Discrete(params.player_speed),
+                "cars": spaces.Box(
+                    jnp.array([0, 1, 0, -5], dtype=jnp.int32),
+                    jnp.array([9, 8, 5, 5], dtype=jnp.int32),
+                    (8, 4),
+                    dtype=jnp.int32,
+                ),
+                "move_timer": spaces.Discrete(params.player_speed + 1),
                 "time": spaces.Discrete(params.max_steps_in_episode),
                 "terminal": spaces.Discrete(2),
             }
