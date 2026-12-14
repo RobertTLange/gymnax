@@ -7,6 +7,7 @@ import chex
 import gymnasium as gym
 import jax
 import jax.numpy as jnp
+import numpy as np
 import pytest
 
 import gymnax
@@ -153,3 +154,54 @@ def test_gym_wrapper_preserves_inherited_metadata(renderable):
     assert wrapped.metadata["render_fps"] == 25
     assert wrapped.metadata["custom"] is settings
     assert CustomWrapper.metadata == original_metadata
+
+
+@pytest.mark.parametrize("name", ["FrozenLake-misc", "CartPole-v1", "Pendulum-v1"])
+def test_gym_wrapper_returns_numpy_values_inside_the_spaces(name):
+    """Gymnasium spaces and wrappers only accept NumPy observations and rewards."""
+    env, params = gymnax.make(name)
+    wrapped = wrappers.GymnaxToGymWrapper(env, params, 0)
+
+    observation, info = wrapped.reset(seed=0)
+    assert isinstance(observation, np.ndarray)
+    assert wrapped.observation_space.contains(observation)
+    assert info == {}
+
+    observation, reward, terminated, truncated, info = wrapped.step(
+        wrapped.action_space.sample()
+    )
+    assert isinstance(observation, np.ndarray)
+    assert wrapped.observation_space.contains(observation)
+    assert isinstance(reward, float)
+    assert isinstance(terminated, bool)
+    assert isinstance(truncated, bool)
+    assert info
+    assert not any(isinstance(value, jax.Array) for value in jax.tree.leaves(info))
+
+
+@pytest.mark.parametrize("name", ["FrozenLake-misc", "Pendulum-v1"])
+def test_vector_gym_wrapper_returns_numpy_values_inside_the_spaces(name):
+    """The batched adapter returns NumPy values that its batched spaces contain."""
+    env, params = gymnax.make(name)
+    wrapped = wrappers.GymnaxToVectorGymWrapper(env, 4, params, 0)
+
+    observation, info = wrapped.reset(seed=0)
+    assert isinstance(observation, np.ndarray)
+    assert wrapped.observation_space.contains(observation)
+    assert info == {}
+
+    observation, reward, terminated, truncated, info = wrapped.step(
+        wrapped.action_space.sample()
+    )
+    assert isinstance(observation, np.ndarray)
+    assert wrapped.observation_space.contains(observation)
+    assert isinstance(reward, np.ndarray)
+    assert reward.shape == (4,)
+    assert isinstance(terminated, np.ndarray)
+    assert terminated.shape == (4,)
+    assert terminated.dtype == np.bool_
+    assert isinstance(truncated, np.ndarray)
+    assert truncated.shape == (4,)
+    assert truncated.dtype == np.bool_
+    assert info
+    assert not any(isinstance(value, jax.Array) for value in jax.tree.leaves(info))
