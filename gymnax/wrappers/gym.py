@@ -75,13 +75,10 @@ class GymnaxToGymWrapper(gym.Env[core.ObsType, core.ActType]):
         o, self.env_state, r, terminated, truncated, info = self._env.step(
             step_key, self.env_state, action, self.env_params
         )
-        return (
-            jax.device_get(o),
-            float(r),
-            bool(terminated),
-            bool(truncated),
-            jax.device_get(info),
+        o, r, terminated, truncated, info = jax.device_get(
+            (o, r, terminated, truncated, info)
         )
+        return o, float(r), bool(terminated), bool(truncated), info
 
     def reset(
         self,

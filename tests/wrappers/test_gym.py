@@ -172,10 +172,11 @@ def test_gym_wrapper_returns_numpy_values_inside_the_spaces(name):
     )
     assert isinstance(observation, np.ndarray)
     assert wrapped.observation_space.contains(observation)
-    assert isinstance(reward, (float, np.floating))
-    assert isinstance(terminated, (bool, np.bool_))
-    assert isinstance(truncated, (bool, np.bool_))
-    assert not any(isinstance(value, jax.Array) for value in info.values())
+    assert isinstance(reward, float)
+    assert isinstance(terminated, bool)
+    assert isinstance(truncated, bool)
+    assert info
+    assert not any(isinstance(value, jax.Array) for value in jax.tree.leaves(info))
 
 
 @pytest.mark.parametrize("name", ["FrozenLake-misc", "Pendulum-v1"])
@@ -190,11 +191,17 @@ def test_vector_gym_wrapper_returns_numpy_values_inside_the_spaces(name):
     assert info == {}
 
     observation, reward, terminated, truncated, info = wrapped.step(
-        np.stack([wrapped.single_action_space.sample() for _ in range(4)])
+        wrapped.action_space.sample()
     )
     assert isinstance(observation, np.ndarray)
     assert wrapped.observation_space.contains(observation)
     assert isinstance(reward, np.ndarray)
+    assert reward.shape == (4,)
     assert isinstance(terminated, np.ndarray)
+    assert terminated.shape == (4,)
+    assert terminated.dtype == np.bool_
     assert isinstance(truncated, np.ndarray)
-    assert not any(isinstance(value, jax.Array) for value in info.values())
+    assert truncated.shape == (4,)
+    assert truncated.dtype == np.bool_
+    assert info
+    assert not any(isinstance(value, jax.Array) for value in jax.tree.leaves(info))
