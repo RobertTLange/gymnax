@@ -9,6 +9,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 import pytest
+from gymnasium.utils.env_checker import check_env
 
 import gymnax
 from gymnax.wrappers import gym as wrappers
@@ -205,3 +206,23 @@ def test_vector_gym_wrapper_returns_numpy_values_inside_the_spaces(name):
     assert truncated.dtype == np.bool_
     assert info
     assert not any(isinstance(value, jax.Array) for value in jax.tree.leaves(info))
+
+
+def test_gym_wrapper_reset_seeds_the_gymnasium_rng():
+    """A seeded reset initializes the Gymnasium RNG that `gym.Env.reset` owns."""
+    env, params = gymnax.make("CartPole-v1")
+    wrapped = wrappers.GymnaxToGymWrapper(env, params, 0)
+
+    wrapped.reset(seed=7)
+    assert isinstance(wrapped.np_random, np.random.Generator)
+    first_draw = wrapped.np_random.random()
+
+    wrapped.reset(seed=7)
+    assert wrapped.np_random.random() == first_draw
+
+
+@pytest.mark.parametrize("name", ["FrozenLake-misc", "CartPole-v1", "Pendulum-v1"])
+def test_gym_wrapper_passes_the_gymnasium_env_checker(name):
+    """Gymnasium's own checker accepts the wrapped environment."""
+    env, params = gymnax.make(name)
+    check_env(wrappers.GymnaxToGymWrapper(env, params), skip_render_check=True)
