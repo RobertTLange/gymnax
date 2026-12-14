@@ -44,7 +44,12 @@
   Gaussian rewards and normalized negative time steps while keeping
   `observation_space(params)` compatible with `jax.jit` (#136).
 
-Thanks to @Sivadheeraj5356 for all seven contributions!
+- Fixed `GymnaxToGymWrapper` and `GymnaxToVectorGymWrapper` to convert
+  observations, rewards, flags, and `info` values to NumPy (with plain `float`
+  reward and `bool` flags for the single-environment wrapper) at the Gymnasium
+  adapter boundary while keeping `env_state` and PRNG keys as JAX arrays (#138).
+
+Thanks to @Sivadheeraj5356 for all eight contributions!
 
 - Fixed `import gymnax` starting JAX's backend. FrozenLake and Snake built their
   direction tables as JAX arrays at module import, after which start-up options
