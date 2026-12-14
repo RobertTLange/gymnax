@@ -90,7 +90,8 @@ class GymnaxToGymWrapper(gym.Env[core.ObsType, core.ActType]):
         """Start a new episode.
 
         Args:
-            seed: If given, reseeds the PRNG key before resetting.
+            seed: If given, reseeds the PRNG key and the Gymnasium RNG before
+                resetting.
             return_info: Accepted for compatibility and ignored.
             options: If it contains the key `"env_params"`, its value replaces the
                 stored environment parameters.
@@ -99,6 +100,7 @@ class GymnaxToGymWrapper(gym.Env[core.ObsType, core.ActType]):
             A tuple `(obs, info)` with a NumPy observation and an empty `info`
             dictionary.
         """
+        super().reset(seed=seed)
         if seed is not None:
             self._seed(seed)
         if options is not None:
