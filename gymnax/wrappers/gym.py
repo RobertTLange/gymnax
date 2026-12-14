@@ -69,13 +69,19 @@ class GymnaxToGymWrapper(gym.Env[core.ObsType, core.ActType]):
             action: Action to take.
 
         Returns:
-            A tuple `(obs, reward, terminated, truncated, info)`.
+            A tuple `(obs, reward, terminated, truncated, info)` of NumPy values.
         """
         self.key, step_key = jax.random.split(self.key)
         o, self.env_state, r, terminated, truncated, info = self._env.step(
             step_key, self.env_state, action, self.env_params
         )
-        return o, r, terminated, truncated, info
+        return (
+            jax.device_get(o),
+            float(r),
+            bool(terminated),
+            bool(truncated),
+            jax.device_get(info),
+        )
 
     def reset(
         self,
@@ -93,7 +99,8 @@ class GymnaxToGymWrapper(gym.Env[core.ObsType, core.ActType]):
                 stored environment parameters.
 
         Returns:
-            A tuple `(obs, info)` with an empty `info` dictionary.
+            A tuple `(obs, info)` with a NumPy observation and an empty `info`
+            dictionary.
         """
         if seed is not None:
             self._seed(seed)
@@ -103,7 +110,7 @@ class GymnaxToGymWrapper(gym.Env[core.ObsType, core.ActType]):
             )  # Allow changing environment parameters on reset
         self.key, reset_key = jax.random.split(self.key)
         o, self.env_state = self._env.reset(reset_key, self.env_params)
-        return o, {}
+        return jax.device_get(o), {}
 
     def render(self, mode="human") -> core.RenderFrame | list[core.RenderFrame] | None:
         """Render the current state if the environment defines `render`.
@@ -208,8 +215,8 @@ class GymnaxToVectorGymWrapper(gym.vector.VectorEnv):
                 stored environment parameters.
 
         Returns:
-            (tuple): A tuple `(obs, info)` with batched observations and an empty
-                `info` dictionary.
+            (tuple): A tuple `(obs, info)` with batched NumPy observations and an
+                empty `info` dictionary.
         """
         if seed is not None:
             self._seed(seed)
@@ -219,7 +226,7 @@ class GymnaxToVectorGymWrapper(gym.vector.VectorEnv):
             )  # Allow changing environment parameters on reset
         self.key, reset_key = self._batched_key_split(self.key)  # Split all keys
         o, self.env_state = self._env.reset(reset_key, self.env_params)
-        return o, {}
+        return jax.device_get(o), {}
 
     def step(
         self,
@@ -231,14 +238,14 @@ class GymnaxToVectorGymWrapper(gym.vector.VectorEnv):
             action (Array): Batch of actions, one per environment.
 
         Returns:
-            (tuple): A tuple `(obs, reward, terminated, truncated, info)` of batched
-                arrays.
+            (tuple): A tuple `(obs, reward, terminated, truncated, info)` of
+                batched NumPy arrays.
         """
         self.key, step_key = self._batched_key_split(self.key)
         o, self.env_state, r, terminated, truncated, info = self._env.step(
             step_key, self.env_state, action, self.env_params
         )
-        return o, r, terminated, truncated, info
+        return jax.device_get((o, r, terminated, truncated, info))
 
     def render(self, mode="human") -> core.RenderFrame | list[core.RenderFrame] | None:
         """Render the first environment if the environment defines `render`.
