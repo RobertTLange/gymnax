@@ -226,3 +226,129 @@ def test_gym_wrapper_passes_the_gymnasium_env_checker(name):
     """Gymnasium's own checker accepts the wrapped environment."""
     env, params = gymnax.make(name)
     check_env(wrappers.GymnaxToGymWrapper(env, params), skip_render_check=True)
+
+
+@pytest.mark.parametrize(
+    ("vector", "space_name"),
+    [
+        (False, "action_space"),
+        (False, "observation_space"),
+        (True, "action_space"),
+        (True, "observation_space"),
+        (True, "single_action_space"),
+        (True, "single_observation_space"),
+    ],
+)
+def test_gym_wrapper_space_sampling_keeps_its_seed(vector, space_name):
+    """Repeated public lookups retain seeded sequences across environment resets."""
+    env, params = gymnax.make("CartPole-v1")
+    wrapped = (
+        wrappers.GymnaxToVectorGymWrapper(env, 2, params)
+        if vector
+        else wrappers.GymnaxToGymWrapper(env, params)
+    )
+    space = getattr(wrapped, space_name)
+    reference = copy.deepcopy(space)
+    reference.seed(123)
+    getattr(wrapped, space_name).seed(123)
+    assert getattr(wrapped, space_name) is space
+
+    for seed in (None, 7, 21):
+        wrapped.reset(seed=seed)
+        assert getattr(wrapped, space_name) is space
+        actual = [getattr(wrapped, space_name).sample() for _ in range(8)]
+        expected = [reference.sample() for _ in range(8)]
+        np.testing.assert_array_equal(actual, expected)
+    with pytest.raises(AttributeError):
+        setattr(wrapped, space_name, reference)
+
+
+@pytest.mark.parametrize("vector", [False, True])
+def test_gym_wrapper_spaces_are_independent_and_mutable(vector):
+    """Wrappers sharing input parameters keep separate mutable spaces and RNGs."""
+    env, params = gymnax.make("Pendulum-v1")
+    if vector:
+        first = wrappers.GymnaxToVectorGymWrapper(env, 2, params)
+        second = wrappers.GymnaxToVectorGymWrapper(env, 2, params)
+    else:
+        first = wrappers.GymnaxToGymWrapper(env, params)
+        second = wrappers.GymnaxToGymWrapper(env, params)
+    first_space = first.action_space
+    second_space = second.action_space
+    reference = copy.deepcopy(first_space)
+    assert first_space is not second_space
+    assert first.action_space is first_space
+    assert second.action_space is second_space
+    for space in (first_space, second_space, reference):
+        space.seed(42)
+
+    first_space.sample()
+    first_space.sample()
+    np.testing.assert_array_equal(second.action_space.sample(), reference.sample())
+
+    second_low = second_space.low.copy()
+    second_high = second_space.high.copy()
+    first_space.low[:] = 0
+    first_space.high[:] = 0
+    np.testing.assert_array_equal(
+        first.action_space.sample(), np.zeros(first_space.shape)
+    )
+    np.testing.assert_array_equal(second.action_space.low, second_low)
+    np.testing.assert_array_equal(second.action_space.high, second_high)
+
+
+@pytest.mark.parametrize("vector", [False, True])
+@pytest.mark.parametrize("update", ["reset", "assignment"])
+def test_gym_wrapper_spaces_follow_replaced_parameters(vector, update):
+    """Replacing immutable parameters refreshes bounds without mutating old spaces."""
+    env, params = gymnax.make("Pendulum-v1")
+    wrapped = (
+        wrappers.GymnaxToVectorGymWrapper(env, 2, params)
+        if vector
+        else wrappers.GymnaxToGymWrapper(env, params)
+    )
+    old_action = wrapped.action_space
+    old_observation = wrapped.observation_space
+    replacement = params.replace(max_torque=0.5, max_speed=3.0)
+    if update == "reset":
+        wrapped.reset(seed=11, options={"env_params": replacement})
+    else:
+        wrapped.env_params = replacement
+
+    np.testing.assert_array_equal(
+        wrapped.action_space.low, np.full_like(old_action.low, -0.5)
+    )
+    np.testing.assert_array_equal(
+        wrapped.action_space.high, np.full_like(old_action.high, 0.5)
+    )
+    np.testing.assert_array_equal(
+        wrapped.observation_space.high[..., -1],
+        np.full_like(old_observation.high[..., -1], 3.0),
+    )
+    np.testing.assert_array_equal(old_action.high, np.full_like(old_action.high, 2.0))
+    np.testing.assert_array_equal(
+        old_observation.high[..., -1],
+        np.full_like(old_observation.high[..., -1], 8.0),
+    )
+
+
+@pytest.mark.parametrize("vector", [False, True])
+def test_gym_wrapper_space_seed_with_default_parameter_override(vector):
+    """A first lookup after a None parameter override creates a seedable space."""
+    env, params = gymnax.make("CartPole-v1")
+    wrapped = (
+        wrappers.GymnaxToVectorGymWrapper(env, 2, params)
+        if vector
+        else wrappers.GymnaxToGymWrapper(env, params)
+    )
+    wrapped.reset(seed=7, options={"env_params": None})
+    space = wrapped.action_space
+    reference = copy.deepcopy(space)
+    reference.seed(123)
+    wrapped.action_space.seed(123)
+
+    assert wrapped.action_space is space
+    np.testing.assert_array_equal(
+        [wrapped.action_space.sample() for _ in range(24)],
+        [reference.sample() for _ in range(24)],
+    )

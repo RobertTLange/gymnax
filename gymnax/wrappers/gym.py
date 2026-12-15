@@ -1,7 +1,7 @@
 """Wrappers exposing Gymnax environments through the Gymnasium API."""
 
 import copy
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from typing import Any
 
 import gymnasium as gym
@@ -13,12 +13,27 @@ from gymnasium.vector import utils
 from gymnax.environments import environment, spaces
 
 
+def _get_cached_space(
+    wrapper: "GymnaxToGymWrapper | GymnaxToVectorGymWrapper",
+    name: str,
+    make_space: Callable[[], gym.spaces.Space],
+) -> gym.spaces.Space:
+    """Keep a space's state until its wrapper's parameter object is replaced."""
+    cached = wrapper._space_cache.get(name)
+    if cached is None or cached[0] is not wrapper.env_params:
+        cached = (wrapper.env_params, make_space())
+        wrapper._space_cache[name] = cached
+    return cached[1]
+
+
 class GymnaxToGymWrapper(gym.Env[core.ObsType, core.ActType]):
     """Wrap a Gymnax environment as a stateful `gymnasium.Env`.
 
     The wrapper stores the environment state, parameters and PRNG key, so `step`
     only takes an action. The wrapped environment still resets automatically when
     an episode ends.
+    Spaces retain their state while the parameter object is unchanged. Replacing
+    the parameters refreshes the spaces on their next lookup.
 
     Args:
         env: Gymnax environment to wrap.
@@ -35,6 +50,9 @@ class GymnaxToGymWrapper(gym.Env[core.ObsType, core.ActType]):
         super().__init__()
         self._env = copy.deepcopy(env)
         self.env_params = params if params is not None else env.default_params
+        self._space_cache: dict[
+            str, tuple[environment.EnvParams | None, gym.spaces.Space]
+        ] = {}
         self.metadata = {
             **self.metadata,
             "name": env.name,
@@ -47,13 +65,23 @@ class GymnaxToGymWrapper(gym.Env[core.ObsType, core.ActType]):
     @property
     def action_space(self):
         """Gymnasium action space for the current parameters."""
-        return spaces.gymnax_space_to_gym_space(self._env.action_space(self.env_params))
+        return _get_cached_space(
+            self,
+            "action_space",
+            lambda: spaces.gymnax_space_to_gym_space(
+                self._env.action_space(self.env_params)
+            ),
+        )
 
     @property
     def observation_space(self):
         """Gymnasium observation space for the current parameters."""
-        return spaces.gymnax_space_to_gym_space(
-            self._env.observation_space(self.env_params)
+        return _get_cached_space(
+            self,
+            "observation_space",
+            lambda: spaces.gymnax_space_to_gym_space(
+                self._env.observation_space(self.env_params)
+            ),
         )
 
     def _seed(self, seed: int | None = None):
@@ -126,6 +154,8 @@ class GymnaxToVectorGymWrapper(gym.vector.VectorEnv):
 
     Runs `num_envs` copies of the environment in parallel with `jax.vmap`. All
     copies share the same parameters and each has its own PRNG key.
+    Spaces retain their state while the parameter object is unchanged. Replacing
+    the parameters refreshes the spaces on their next lookup.
 
     Args:
         env: Gymnax environment to wrap.
@@ -154,6 +184,9 @@ class GymnaxToVectorGymWrapper(gym.vector.VectorEnv):
         self._env.reset = jax.jit(jax.vmap(self._env.reset, in_axes=(0, None)))
         self._env.step = jax.jit(jax.vmap(self._env.step, in_axes=(0, 0, 0, None)))
         self.env_params = params if params is not None else env.default_params
+        self._space_cache: dict[
+            str, tuple[environment.EnvParams | None, gym.spaces.Space]
+        ] = {}
         _, self.env_state = self._env.reset(self.key, self.env_params)  # Placeholder
         self._batched_key_split = jax.jit(
             jax.vmap(jax.random.split, in_axes=0, out_axes=1)
@@ -162,24 +195,42 @@ class GymnaxToVectorGymWrapper(gym.vector.VectorEnv):
     @property
     def single_action_space(self):
         """Gymnasium action space of a single environment."""
-        return spaces.gymnax_space_to_gym_space(self._env.action_space(self.env_params))
+        return _get_cached_space(
+            self,
+            "single_action_space",
+            lambda: spaces.gymnax_space_to_gym_space(
+                self._env.action_space(self.env_params)
+            ),
+        )
 
     @property
     def single_observation_space(self):
         """Gymnasium observation space of a single environment."""
-        return spaces.gymnax_space_to_gym_space(
-            self._env.observation_space(self.env_params)
+        return _get_cached_space(
+            self,
+            "single_observation_space",
+            lambda: spaces.gymnax_space_to_gym_space(
+                self._env.observation_space(self.env_params)
+            ),
         )
 
     @property
     def action_space(self):
         """Batched Gymnasium action space of all environments."""
-        return utils.batch_space(self.single_action_space, self.num_envs)
+        return _get_cached_space(
+            self,
+            "action_space",
+            lambda: utils.batch_space(self.single_action_space, self.num_envs),
+        )
 
     @property
     def observation_space(self):
         """Batched Gymnasium observation space of all environments."""
-        return utils.batch_space(self.single_observation_space, self.num_envs)
+        return _get_cached_space(
+            self,
+            "observation_space",
+            lambda: utils.batch_space(self.single_observation_space, self.num_envs),
+        )
 
     def _seed(self, seed: int | Sequence[int] | None = None):
         """Set one key per env from a seed sequence, or split one seed (or 0)."""
