@@ -49,7 +49,18 @@
   reward and `bool` flags for the single-environment wrapper) at the Gymnasium
   adapter boundary while keeping `env_state` and PRNG keys as JAX arrays (#138).
 
-Thanks to @Sivadheeraj5356 for all eight contributions!
+- Fixed `GymnaxToGymWrapper.reset` to call `super().reset(seed=seed)` so
+  Gymnasium's `np_random` generator is initialized on seeded resets and
+  `gymnasium.utils.env_checker.check_env` accepts wrapped environments (#139).
+
+- Fixed `Catch-bsuite` to declare `float32` in `observation_space`, matching
+  the observations returned by `get_obs` (#140).
+
+- Fixed `FourRooms-misc` to declare `int32` for its coordinate
+  `observation_space` and `state_space` boxes while keeping visual observations
+  `float32` (#141).
+
+Thanks to @Sivadheeraj5356 for all eleven contributions!
 
 - Fixed `import gymnax` starting JAX's backend. FrozenLake and Snake built their
   direction tables as JAX arrays at module import, after which start-up options
