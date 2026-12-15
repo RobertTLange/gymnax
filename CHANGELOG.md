@@ -1,5 +1,10 @@
 ### [Unreleased] - TBD
 
+- Fixed `GymnaxToGymWrapper` and `GymnaxToVectorGymWrapper` to cache converted
+  Gymnasium spaces while `env_params` is unchanged, preserving seeded space
+  RNG state across repeated property lookups and environment resets while
+  refreshing bounds when `env_params` is replaced (#142). Thanks to @yqia03!
+
 - Enforced `observation_space` and `state_space` containment in the
   registered-environment smoke suite (reset, step, `final_observation`, and
   JIT-traced `params`), fixed missing `assert` statements in legacy environment
