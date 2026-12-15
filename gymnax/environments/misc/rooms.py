@@ -238,7 +238,7 @@ class FourRooms(environment.Environment[EnvState, EnvParams]):
             return spaces.Box(0, 1, (13, 13, 2), jnp.float32)
         else:
             return spaces.Box(
-                jnp.min(self.coords), jnp.max(self.coords), (4,), jnp.float32
+                jnp.min(self.coords), jnp.max(self.coords), (4,), jnp.int32
             )
 
     def state_space(self, params: EnvParams) -> spaces.Dict:
@@ -249,13 +249,13 @@ class FourRooms(environment.Environment[EnvState, EnvParams]):
                     jnp.min(self.coords),
                     jnp.max(self.coords),
                     (2,),
-                    jnp.float32,
+                    jnp.int32,
                 ),
                 "goal": spaces.Box(
                     jnp.min(self.coords),
                     jnp.max(self.coords),
                     (2,),
-                    jnp.float32,
+                    jnp.int32,
                 ),
                 "time": spaces.Discrete(params.max_steps_in_episode),
             }
