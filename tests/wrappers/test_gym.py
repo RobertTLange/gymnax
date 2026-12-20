@@ -1,6 +1,7 @@
 """Tests for the GymnaxToGymWrapper and GymnaxToVectorGymWrapper."""
 
 import copy
+import warnings
 from types import MappingProxyType
 
 import chex
@@ -352,3 +353,35 @@ def test_gym_wrapper_space_seed_with_default_parameter_override(vector):
         [wrapped.action_space.sample() for _ in range(24)],
         [reference.sample() for _ in range(24)],
     )
+
+
+def test_vector_gym_wrapper_declares_same_step_autoreset():
+    """The wrapped envs reset inside the terminating step, so metadata must say so."""
+    env, env_params = gymnax.make("CartPole-v1")
+    wrapped = wrappers.GymnaxToVectorGymWrapper(env, 2, env_params, 0)
+
+    assert wrapped.metadata["autoreset_mode"] == gym.vector.AutoresetMode.SAME_STEP
+
+
+def test_vector_gym_wrapper_autoreset_metadata_reaches_gymnasium_wrappers():
+    """Gymnasium wrappers read the mode instead of assuming next-step autoreset."""
+    env, env_params = gymnax.make("CartPole-v1")
+    wrapped = wrappers.GymnaxToVectorGymWrapper(env, 2, env_params, 0)
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        stats = gym.wrappers.vector.RecordEpisodeStatistics(wrapped)
+
+    assert not [w for w in caught if "autoreset_mode" in str(w.message)]
+    assert stats._autoreset_mode == gym.vector.AutoresetMode.SAME_STEP
+
+    stats.reset(seed=0)
+    returns = np.zeros(2)
+    for _ in range(200):
+        _, reward, terminated, truncated, info = stats.step(stats.action_space.sample())
+        returns += reward
+        done = np.logical_or(terminated, truncated)
+        if done.any():
+            np.testing.assert_allclose(info["episode"]["r"][done], returns[done])
+            return
+    pytest.fail("no episode ended within 200 steps")

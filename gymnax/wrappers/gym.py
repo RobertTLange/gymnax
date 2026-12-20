@@ -8,7 +8,7 @@ import gymnasium as gym
 import jax
 import numpy as np
 from gymnasium import core
-from gymnasium.vector import utils
+from gymnasium.vector import AutoresetMode, utils
 
 from gymnax.environments import environment, spaces
 
@@ -156,6 +156,10 @@ class GymnaxToVectorGymWrapper(gym.vector.VectorEnv):
     copies share the same parameters and each has its own PRNG key.
     Spaces retain their state while the parameter object is unchanged. Replacing
     the parameters refreshes the spaces on their next lookup.
+    The wrapped environments reset inside the step that ends an episode, so the
+    wrapper declares `AutoresetMode.SAME_STEP` in `metadata["autoreset_mode"]`.
+    Gymnasium's vector wrappers read that entry to place episode boundaries; with
+    it missing they warn and assume the next-step mode.
 
     Args:
         env: Gymnax environment to wrap.
@@ -177,6 +181,7 @@ class GymnaxToVectorGymWrapper(gym.vector.VectorEnv):
         self.new_step_api = True
         self.closed = False
         self.viewer = None
+        self.metadata = {**self.metadata, "autoreset_mode": AutoresetMode.SAME_STEP}
         self.key: jax.Array = jax.random.key(0)  # Placeholder
         self._seed(seed)
         # Jit-of-vmap is faster than vmap-of-jit.
