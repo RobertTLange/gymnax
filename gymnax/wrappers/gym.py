@@ -158,8 +158,9 @@ class GymnaxToVectorGymWrapper(gym.vector.VectorEnv):
     the parameters refreshes the spaces on their next lookup.
     The wrapped environments reset inside the step that ends an episode, so the
     wrapper declares `AutoresetMode.SAME_STEP` in `metadata["autoreset_mode"]`.
-    Gymnasium's vector wrappers read that entry to place episode boundaries; with
-    it missing they warn and assume the next-step mode.
+    Gymnasium vector wrappers that only support next-step autoreset, such as
+    `VectorObservationWrapper`, reject this mode; apply Gymnax's functional
+    observation wrappers before wrapping if needed.
 
     Args:
         env: Gymnax environment to wrap.
