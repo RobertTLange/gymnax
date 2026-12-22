@@ -1,5 +1,11 @@
 ### [Unreleased] - TBD
 
+- Fixed `GymnaxToVectorGymWrapper` to declare `AutoresetMode.SAME_STEP` in
+  `metadata["autoreset_mode"]`, matching Gymnax's same-step autoreset behavior.
+  Gymnasium wrappers that only support next-step autoreset (such as
+  `VectorObservationWrapper` subclasses) now fail loudly instead of silently
+  assuming next-step autoreset (#143). Thanks to @Sivadheeraj5356!
+
 - Fixed `GymnaxToGymWrapper` and `GymnaxToVectorGymWrapper` to cache converted
   Gymnasium spaces while `env_params` is unchanged, preserving seeded space
   RNG state across repeated property lookups and environment resets while
