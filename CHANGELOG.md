@@ -1,5 +1,9 @@
 ### [Unreleased] - TBD
 
+- Sped up `Freeway-MinAtar` rollouts by vectorizing `step_cars` to update all
+  eight lanes and check pre- and post-move collisions in a single pass (#144).
+  Thanks to @dexhunter!
+
 - Fixed `GymnaxToVectorGymWrapper` to declare `AutoresetMode.SAME_STEP` in
   `metadata["autoreset_mode"]`, matching Gymnax's same-step autoreset behavior.
   Gymnasium wrappers that only support next-step autoreset (such as
