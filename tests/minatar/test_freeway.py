@@ -7,6 +7,7 @@ import freeway_helpers
 import jax
 import jax.numpy as jnp
 import numpy as np
+import pytest
 from minatar import environment
 
 import gymnax
@@ -64,6 +65,20 @@ def test_step():
 
             if env_gym.env.terminal:
                 break
+
+
+@pytest.mark.parametrize("x, timer", [(4, 0), (3, 0), (4, 1), (3, 1)])
+def test_step_cars_collision(x, timer):
+    """Check hits before and after a move, including cars waiting to move."""
+    env = environment.Environment(env_name_gym, sticky_action_prob=0.0)
+    env.reset()
+    env.env.pos = 1
+    env.env.cars[0] = [x, 1, timer, 1]
+    state = state_translate.np_state_to_jax(env, env_name_jax, get_jax=True)
+
+    freeway_helpers.step_cars_numpy(env)
+    result = freeway.step_cars(state)
+    helpers.assert_correct_state(env, env_name_jax, result)
 
 
 def test_reset():
