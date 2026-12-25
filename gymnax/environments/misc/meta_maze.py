@@ -87,10 +87,9 @@ class MetaMaze(environment.Environment[EnvState, EnvParams]):
     which every second cell of every second row is a wall, surrounded by an outer
     wall. The goal is sampled uniformly from all walkable cells at every reset and
     stays fixed for the whole episode. The agent starts at `center_position`, the
-    centre of the maze for the default `rf_size` (other values shift it; `rf_size = 5`
-    places it on a wall), and is moved to a uniformly sampled
-    walkable cell each time it reaches the goal. Moving into a wall leaves the
-    position unchanged.
+    centre of the maze (or the walkable cell diagonally next to it if the centre is a
+    wall), and is moved to a uniformly sampled walkable cell each time it reaches the
+    goal. Moving into a wall leaves the position unchanged.
 
     - Observation: `Box` of shape `(rf_size**2 + 6,)` with the flattened
       `rf_size x rf_size` wall map around the agent (1 for walls), the one-hot
@@ -126,7 +125,9 @@ class MetaMaze(environment.Environment[EnvState, EnvParams]):
         self.rf_off = jnp.int32((self.rf_size - 1) / 2)
         # Generate the maze layout
         self.env_map = generate_maze_layout(maze_size, rf_size)
-        center = jnp.int32((self.env_map.shape[0] - 1) / 2 + self.rf_off - 1)
+        # The centre of the maze, or the walkable cell next to it if it is a wall
+        center = maze_size // 2
+        center += self.rf_off - center % 2
         self.center_position = jnp.array([center, center])
         self.occupied_map = 1 - self.env_map
         coords = []
