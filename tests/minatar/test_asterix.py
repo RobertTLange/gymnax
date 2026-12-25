@@ -2,6 +2,7 @@
 
 import asterix_helpers
 import jax
+import jax.numpy as jnp
 from minatar import environment
 
 import gymnax
@@ -82,3 +83,31 @@ def test_get_obs():
             # Start a new episode if the previous one has terminated
             if done_gym:
                 break
+
+
+def test_spawn_keeps_entities_when_all_slots_are_filled():
+    """Test that a spawn on a full board leaves every entity in place."""
+    env_gymnax, env_params = gymnax.make(env_name_jax)
+    _, state = env_gymnax.reset(jax.random.key(0), env_params)
+    # One enemy per row at column 0, moving right; the player is at (5, 5)
+    entities = jnp.array([[0, i + 1, 1, 0, 1] for i in range(8)], dtype=jnp.int32)
+    state = state.replace(entities=entities, spawn_timer=0, move_timer=3)
+    for seed in range(8):
+        _, next_state, _, _, _ = env_gymnax.step_env(
+            jax.random.key(seed), state, 0, env_params
+        )
+        # MinAtar skips the spawn when no slot is free
+        assert (next_state.entities == entities).all()
+        assert next_state.spawn_timer == state.spawn_speed - 1
+
+
+def test_while_sample_slots_finds_single_free_slot():
+    """Test that the slot sampler checks every slot."""
+    key = jax.random.key(1)
+    for free_slot in range(8):
+        filled = jnp.ones(8, dtype=jnp.int32).at[free_slot].set(0)
+        slot, free = asterix.while_sample_slots(key, filled)
+        assert slot == free_slot
+        assert free == 1
+    _, free = asterix.while_sample_slots(key, jnp.ones(8, dtype=jnp.int32))
+    assert free == 0
