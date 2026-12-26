@@ -178,3 +178,28 @@ def test_box_representation_with_traced_bounds_inside_grad():
         "shape=(100,), dtype=float32)"
     ]
     assert "1234.5" not in reprs[0]
+
+
+@pytest.mark.parametrize("shape", [(), (1,), (1, 2), (3,), (0, 2)])
+def test_box_contains_rejects_wrong_shape(shape):
+    """Bounds may broadcast to a box, but a candidate must have its exact shape."""
+    space = spaces.Box(jnp.array([-1.0, -2.0]), 2.0, (2,))
+    candidate = jnp.zeros(shape)
+    assert not bool(space.contains(candidate))
+    assert not bool(jax.jit(space.contains)(candidate))
+
+
+def test_box_contains_distinguishes_batches_from_individual_observations():
+    space = spaces.Box(-1.0, jnp.array([1.0, 2.0]), (2,))
+    batch = jnp.array([[-1.0, 2.0], [0.0, 3.0]])
+    assert not bool(space.contains(batch[:1]))
+    np.testing.assert_array_equal(
+        jax.jit(jax.vmap(space.contains))(batch), [True, False]
+    )
+
+
+def test_scalar_box_contains_and_nested_shape_checks():
+    scalar = spaces.Box(-1.0, 1.0, ())
+    assert bool(jax.jit(scalar.contains)(jnp.array(0.0)))
+    nested = spaces.Dict({"value": scalar})
+    assert not bool(jax.jit(nested.contains)({"value": jnp.zeros((1,))}))
