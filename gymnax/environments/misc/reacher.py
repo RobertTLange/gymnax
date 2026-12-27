@@ -210,7 +210,7 @@ class Reacher(environment.Environment[EnvState, EnvParams]):
                 "angle_vels": spaces.Box(
                     -jnp.finfo(jnp.float32).max,
                     jnp.finfo(jnp.float32).max,
-                    (self.num_joints),
+                    (self.num_joints,),
                     jnp.float32,
                 ),
                 "goal_xy": spaces.Box(

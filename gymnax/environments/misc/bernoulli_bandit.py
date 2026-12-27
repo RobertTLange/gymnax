@@ -176,7 +176,7 @@ class BernoulliBandit(environment.Environment[EnvState, EnvParams]):
             {
                 "last_action": spaces.Discrete(self.num_actions),
                 "last_reward": spaces.Discrete(2),
-                "exp_reward_best": spaces.Box(0, 1, (2,), jnp.float32),
+                "exp_reward_best": spaces.Box(0, 1, (), jnp.float32),
                 "reward_probs": spaces.Box(0, 1, (2,), jnp.float32),
                 "time": spaces.Discrete(int(params.max_steps_in_episode)),
             }
