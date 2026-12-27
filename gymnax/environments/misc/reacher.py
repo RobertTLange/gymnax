@@ -65,8 +65,7 @@ class Reacher(environment.Environment[EnvState, EnvParams]):
     - Truncation: after `params.max_steps_in_episode` steps (100 by default).
 
     Args:
-        num_joints: Number of joints of the arm. Only the default of 2 is
-            supported; other values fail when the observation is built.
+        num_joints: Number of joints of the arm.
 
     References:
         - [ivy_gym implementation](https://github.com/unifyai/gym/blob/master/ivy_gym/reacher.py)
@@ -154,14 +153,14 @@ class Reacher(environment.Environment[EnvState, EnvParams]):
 
     def get_obs(self, state: EnvState, params: EnvParams, key=None) -> jax.Array:
         """Concatenate angle cosines and sines, angular velocities and goal."""
-        ob = (
-            jnp.reshape(jnp.cos(state.angles), (1, self.num_joints)),
-            jnp.reshape(jnp.sin(state.angles), (1, self.num_joints)),
-            jnp.reshape(state.angle_vels, (1, self.num_joints)),
-            jnp.reshape(state.goal_xy, (1, 2)),
+        return jnp.concatenate(
+            [
+                jnp.cos(state.angles),
+                jnp.sin(state.angles),
+                state.angle_vels,
+                state.goal_xy,
+            ]
         )
-        ob = jnp.concatenate(ob, axis=0)
-        return jnp.reshape(ob, (-1,))
 
     def is_terminated(self, state: EnvState, params: EnvParams) -> jax.Array:
         """Check whether state is terminal."""
@@ -210,7 +209,7 @@ class Reacher(environment.Environment[EnvState, EnvParams]):
                 "angle_vels": spaces.Box(
                     -jnp.finfo(jnp.float32).max,
                     jnp.finfo(jnp.float32).max,
-                    (self.num_joints),
+                    (self.num_joints,),
                     jnp.float32,
                 ),
                 "goal_xy": spaces.Box(
