@@ -1,5 +1,32 @@
 ### [Unreleased] - TBD
 
+- Fixed `Box.contains` to reject candidates whose shape does not match the
+  space before broadcasting bounds (use `jax.vmap(space.contains)` for batches),
+  normalized `Box.shape` to a tuple, coerced sequence inputs, and aligned stale
+  `state_space` shapes in `BernoulliBandit-misc`, `Swimmer-misc`, and
+  `Reacher-misc` (#149). Thanks to @Sivadheeraj5356!
+
+- Fixed `DiscountingChain-bsuite` to take `mapping_seed` modulo `n_actions` as
+  in upstream bsuite, so sweep seeds `>= n_actions` assign `optimal_return`
+  instead of being silently dropped by JAX (#150). Thanks to @hassaanch23!
+
+- Fixed `Reacher-misc` to build observations by flat concatenation so any
+  `num_joints` works instead of crashing for values other than 2, and fixed the
+  `angle_vels` shape tuple in `state_space` (#148). Thanks to @Amadeus415!
+
+- Fixed `MetaMaze-misc` start position calculation so the agent starts at the
+  maze center (or the adjacent walkable cell when the exact center is a wall)
+  across all odd `maze_size` and `rf_size` values while preserving the default
+  9x9 start (#147). Thanks to @Amadeus415!
+
+- Fixed `Asterix-MinAtar` entity spawning so `while_sample_slots` checks all
+  eight permuted slots and spawns on a full board no longer overwrite a live
+  entity, matching upstream MinAtar (#146). Thanks to @zuraiz-anjum!
+
+- Fixed `MountainCarContinuous-v0` to zero negative velocity at `min_position`
+  rather than `goal_position`, matching Gymnasium's left-wall dynamics (#145).
+  Thanks to @zuraiz-anjum!
+
 - Sped up `Freeway-MinAtar` rollouts by vectorizing `step_cars` to update all
   eight lanes and check pre- and post-move collisions in a single pass (#144).
   Thanks to @dexhunter!
