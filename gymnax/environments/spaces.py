@@ -110,7 +110,7 @@ class Box(Space):
     ):
         self.low = low
         self.high = high
-        self.shape = shape
+        self.shape = tuple(shape)
         self.dtype = dtype
 
     def __repr__(self) -> str:
@@ -127,11 +127,13 @@ class Box(Space):
         ).astype(self.dtype)
 
     def contains(self, x: jax.Array) -> jax.Array:
-        """Check whether all entries of `x` lie within the bounds."""
-        # type_cond = isinstance(x, self.dtype)
-        # shape_cond = (x.shape == self.shape)
-        range_cond = jnp.logical_and(jnp.all(x >= self.low), jnp.all(x <= self.high))
-        return range_cond
+        """Check one element's shape and bounds. Use vmap for a batch."""
+        x = jnp.asarray(x)
+        # Check before comparing: broadcasting can hide an extra batch axis
+        # or raise when a candidate is incompatible with array bounds.
+        if x.shape != self.shape:
+            return jnp.asarray(False)
+        return jnp.logical_and(jnp.all(x >= self.low), jnp.all(x <= self.high))
 
 
 class Dict(Space):

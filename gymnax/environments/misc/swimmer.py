@@ -192,7 +192,7 @@ class Swimmer(environment.Environment[EnvState, EnvParams]):
                 "urchin_xys": spaces.Box(
                     -jnp.finfo(jnp.float32).max,
                     jnp.finfo(jnp.float32).max,
-                    (self.num_urchins,),
+                    (self.num_urchins, 2),
                     jnp.float32,
                 ),
                 "xy": spaces.Box(
