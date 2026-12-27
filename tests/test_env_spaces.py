@@ -232,3 +232,36 @@ def test_pong_state_space_covers_width_vertical_velocity_and_negative_row():
     assert gym_state_space["ball_velocity"].contains(
         np.asarray(next_state.ball_velocity)
     )
+
+
+@pytest.mark.parametrize(
+    ("env_name", "field_name", "expected_shape"),
+    [
+        ("BernoulliBandit-misc", "exp_reward_best", ()),
+        ("Swimmer-misc", "urchin_xys", (5, 2)),
+        ("Reacher-misc", "angle_vels", (2,)),
+    ],
+)
+def test_misc_state_spaces_match_actual_shapes_and_convert(
+    env_name, field_name, expected_shape
+):
+    """Misc state spaces match runtime shapes under jit and Gymnasium conversion."""
+    env, params = gymnax.make(env_name)
+    state_space = env.state_space(params)
+    gym_state_space = spaces.gymnax_space_to_gym_space(state_space)
+    contains_jit = jax.jit(state_space.contains)
+
+    assert state_space.spaces[field_name].shape == expected_shape
+    assert gym_state_space[field_name].shape == expected_shape
+
+    key, reset_key, action_key, step_key = jax.random.split(jax.random.key(0), 4)
+    _, state = env.reset(reset_key, params)
+    assert bool(contains_jit(state))
+    assert gym_state_space[field_name].contains(np.asarray(getattr(state, field_name)))
+
+    action = env.action_space(params).sample(action_key)
+    _, next_state, _, _, _, _ = env.step(step_key, state, action, params)
+    assert bool(contains_jit(next_state))
+    assert gym_state_space[field_name].contains(
+        np.asarray(getattr(next_state, field_name))
+    )

@@ -203,3 +203,14 @@ def test_scalar_box_contains_and_nested_shape_checks():
     assert bool(jax.jit(scalar.contains)(jnp.array(0.0)))
     nested = spaces.Dict({"value": scalar})
     assert not bool(jax.jit(nested.contains)({"value": jnp.zeros((1,))}))
+
+
+def test_box_normalizes_shape_and_handles_python_sequences():
+    """Box stores shape as a tuple and coerces Python sequence candidates."""
+    space = spaces.Box(-1.0, 1.0, [2])
+    assert space.shape == (2,)
+    assert bool(space.contains([0.0, 1.0]))
+    assert not bool(space.contains([0.0, 2.0]))
+    assert not bool(space.contains([0.0, 0.5, 1.0]))
+    with pytest.raises(TypeError):
+        spaces.Box(-1.0, 1.0, 2)
