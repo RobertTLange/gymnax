@@ -33,8 +33,8 @@ class EnvParams(environment.EnvParams):
     Attributes:
         reward_timestep: Step at which each chain pays its reward, one entry per
             action.
-        optimal_return: Reward paid by the chain with index `mapping_seed`. All other
-            chains pay 1.
+        optimal_return: Reward paid by the chain with index `mapping_seed % n_actions`.
+            All other chains pay 1.
         max_steps_in_episode: Number of steps after which the episode is truncated.
     """
 
@@ -59,14 +59,16 @@ class DiscountingChain(environment.Environment[EnvState, EnvParams]):
     - Actions: `Discrete(n_actions)`. The first action selects the chain.
     - Reward: the reward of the selected chain at step
       `params.reward_timestep[chain]`, 0 on all other steps. The chain with index
-      `mapping_seed` pays `params.optimal_return` (1.1 by default), all others 1.
+      `mapping_seed % n_actions` pays `params.optimal_return` (1.1 by default), all
+      others 1.
     - Termination: never.
     - Truncation: after `params.max_steps_in_episode` steps (100 by default).
 
     Args:
         n_actions: Number of actions and chains. `params.reward_timestep` needs one
             entry per action; the default has 5.
-        mapping_seed: Index of the chain that pays `params.optimal_return`.
+        mapping_seed: Selects the chain that pays `params.optimal_return`, taken
+            modulo `n_actions` as in bsuite.
 
     References:
         - [Osband et al. (2020)](https://arxiv.org/abs/1908.03568)
@@ -76,7 +78,7 @@ class DiscountingChain(environment.Environment[EnvState, EnvParams]):
     def __init__(self, n_actions: int = 5, mapping_seed: int = 0):
         super().__init__()
         self.n_actions = n_actions
-        self.mapping_seed = mapping_seed
+        self.mapping_seed = mapping_seed % n_actions
 
     @property
     def default_params(self) -> EnvParams:
