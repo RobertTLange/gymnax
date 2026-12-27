@@ -33,11 +33,11 @@ class EnvParams(environment.EnvParams):
     Attributes:
         min_action: Lower bound to which the action is clipped.
         max_action: Upper bound to which the action is clipped.
-        min_position: Lower bound to which the position is clipped.
+        min_position: Lower bound to which the position is clipped. The velocity
+            is set to 0 when the car reaches it while moving left.
         max_position: Upper bound to which the position is clipped.
         max_speed: Maximum absolute velocity of the car.
-        goal_position: Position at or beyond which the goal is reached. A negative
-            velocity is set to 0 while the car is at or beyond it.
+        goal_position: Position at or beyond which the goal is reached.
         goal_velocity: Minimum velocity required at the goal for termination.
         power: Change in velocity per step caused by a unit of clipped action.
         gravity: Scale of the slope term `cos(3 * position)` that is subtracted
@@ -103,7 +103,7 @@ class ContinuousMountainCar(environment.Environment[EnvState, EnvParams]):
         velocity = jnp.clip(velocity, -params.max_speed, params.max_speed)
         position = state.position + velocity
         position = jnp.clip(position, params.min_position, params.max_position)
-        velocity = velocity * (1 - (position >= params.goal_position) * (velocity < 0))
+        velocity = velocity * (1 - (position == params.min_position) * (velocity < 0))
 
         reward = -0.1 * action**2 + 100 * (
             (position >= params.goal_position) * (velocity >= params.goal_velocity)
