@@ -124,8 +124,10 @@ class MinAsterix(environment.Environment[EnvState, EnvParams]):
         # Spawn enemy if timer up - sample at each step & select based on timer
         spawn_entities_now = state.spawn_timer == 0
         entity, slot = spawn_entity(key, state)
+        # As in MinAtar, a spawn does nothing if all slots are filled
+        spawn_into_slot = jnp.logical_and(spawn_entities_now, entity[4] == 1)
         entities = jax.lax.select(
-            spawn_entities_now,
+            spawn_into_slot,
             state.entities.at[slot].set(entity),
             state.entities,
         )
@@ -287,7 +289,8 @@ def while_sample_slots(
     key: jax.Array, state_entities: jax.Array
 ) -> tuple[jax.Array, jax.Array]:
     """Go through random order of slots until slot is found that is free."""
-    init_val = jnp.array([0, 0])
+    # Start before the first slot: `update` increments before it checks
+    init_val = jnp.array([-1, 0])
     # Sample random order of slot entries to go through - hack around jnp.where
     order_to_go_through = jax.random.permutation(key, jnp.arange(8))
     perm_entities = state_entities[order_to_go_through]
