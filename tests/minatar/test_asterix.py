@@ -111,3 +111,14 @@ def test_while_sample_slots_finds_single_free_slot():
         assert free == 1
     _, free = asterix.while_sample_slots(key, jnp.ones(8, dtype=jnp.int32))
     assert free == 0
+
+
+def test_ramping_stops_at_a_move_interval_of_one():
+    """Test that the ramp never lowers move_speed below 1, like MinAtar."""
+    env_gymnax, env_params = gymnax.make(env_name_jax)
+    _, state = env_gymnax.reset(jax.random.key(0), env_params)
+    # A ramp on an odd index is the one that speeds up the entities
+    state = state.replace(move_speed=1, ramp_timer=-1, ramp_index=1)
+    next_state = asterix.step_timers(state, env_params)
+    assert next_state.move_speed == 1
+    assert next_state.spawn_speed == state.spawn_speed - 1
