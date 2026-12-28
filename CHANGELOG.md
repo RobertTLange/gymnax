@@ -1,5 +1,10 @@
 ### [Unreleased] - TBD
 
+- Fixed `Asterix-MinAtar` difficulty ramping to stop lowering `move_speed` at 1
+  like upstream MinAtar, preventing `move_speed` from reaching 0 and freezing
+  entity movement under faster `EnvParams` starts (#151). Thanks to
+  @hassaanch23!
+
 - Fixed `Box.contains` to reject candidates whose shape does not match the
   space before broadcasting bounds (use `jax.vmap(space.contains)` for batches),
   normalized `Box.shape` to a tuple, coerced sequence inputs, and aligned stale
