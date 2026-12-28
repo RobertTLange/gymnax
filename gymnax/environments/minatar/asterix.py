@@ -394,7 +394,7 @@ def step_timers(state: EnvState, params: EnvParams) -> EnvState:
     # 2. Update move_speed
     move_speed_cond = jnp.logical_and(
         jnp.logical_and(ramp_cond, 1 - timer_cond),
-        jnp.logical_and(state.move_speed, state.ramp_index % 2),
+        jnp.logical_and(state.move_speed > 1, state.ramp_index % 2),
     )
     move_speed = state.move_speed - move_speed_cond
     # 3. Update spawn_speed
