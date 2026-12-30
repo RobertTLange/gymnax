@@ -214,9 +214,7 @@ class Pong(environment.Environment[EnvState, EnvParams]):
 
     def state_space(self, params: EnvParams) -> spaces.Dict:
         """State space of the environment."""
-        ball_pos_low = jnp.array(
-            [-jnp.finfo(jnp.float32).max, -params.ball_x_speed], dtype=jnp.float32
-        )
+        ball_pos_low = jnp.array([0, -params.ball_x_speed], dtype=jnp.float32)
         ball_pos_high = jnp.array(
             [self.height, self.width + params.ball_x_speed], dtype=jnp.float32
         )
@@ -269,32 +267,21 @@ def update_game_state(state: EnvState, width: int) -> jax.Array:
 
 
 def reflect_on_borders(state: EnvState, height: int) -> EnvState:
-    """Reflect ball when its row index reaches `height`."""
-    # these are not really used?
-    #   reflect_bottom = state.ball_position[0] < 0
-    #   ball_position = jax.lax.select(
-    #       reflect_bottom,
-    #       state.ball_position.at[0].set(state.ball_position[0] * -1),
-    #       state.ball_position,
-    #   )
-    #   ball_velocity = jax.lax.select(
-    #       reflect_bottom,
-    #       state.ball_velocity.at[0].set(state.ball_velocity[0] * -1),
-    #       state.ball_velocity,
-    #   )
-
-    reflect_top = state.ball_position[0] >= height
-    ball_position = jax.lax.select(
-        reflect_top,
-        state.ball_position.at[0].set(2 * (height - 1) - state.ball_position[0]),
-        state.ball_position,
+    """Reflect ball when its row index drops below 0 or reaches `height`."""
+    row = state.ball_position[0]
+    reflect_low = row < 0
+    reflect_high = row >= height
+    row = jnp.where(reflect_low, -row, row)
+    row = jnp.where(reflect_high, 2 * (height - 1) - row, row)
+    row_velocity = jnp.where(
+        jnp.logical_or(reflect_low, reflect_high),
+        -state.ball_velocity[0],
+        state.ball_velocity[0],
     )
-    ball_velocity = jax.lax.select(
-        reflect_top,
-        state.ball_velocity.at[0].set(state.ball_velocity[0] * -1),
-        state.ball_velocity,
+    return state.replace(
+        ball_position=state.ball_position.at[0].set(row),
+        ball_velocity=state.ball_velocity.at[0].set(row_velocity),
     )
-    return state.replace(ball_position=ball_position, ball_velocity=ball_velocity)
 
 
 def reflect_on_paddle(
