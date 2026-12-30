@@ -203,8 +203,8 @@ def test_space_invaders_state_space_covers_timers_and_multi_wave_ramping():
     assert gym_state_space["ramp_index"].contains(int(ramped.ramp_index))
 
 
-def test_pong_state_space_covers_width_vertical_velocity_and_negative_row():
-    """Pong state space matches int32 velocity, width bounds, and negative rows."""
+def test_pong_state_space_covers_width_and_vertical_velocity():
+    """Pong state space matches int32 velocity, width bounds, and row bounds."""
     env, params = gymnax.make("Pong-misc")
     state_space = env.state_space(params)
     gym_state_space = spaces.gymnax_space_to_gym_space(state_space)
@@ -215,17 +215,22 @@ def test_pong_state_space_covers_width_vertical_velocity_and_negative_row():
     assert bool(contains_jit(state))
     assert gym_state_space["ball_velocity"].contains(np.asarray(state.ball_velocity))
 
-    # Move ball up-right from row 0 so it enters row < 0 and col > height.
+    # Move ball up-right from row 0 so it bounces off the wall at col > height.
     angled_state = state.replace(
         ball_position=jnp.array([0.0, float(env.height + 2)], dtype=jnp.float32),
         last_ball_position=jnp.array([1.0, float(env.height + 1)], dtype=jnp.float32),
         ball_velocity=jnp.array([-2, 1], dtype=jnp.int32),
     )
     _, next_state, _, _, _, _ = env.step(key, angled_state, 0, params)
-    assert float(next_state.ball_position[0]) < 0.0
+    assert float(next_state.ball_position[0]) == 2.0
     assert float(next_state.ball_position[1]) > env.height
-    assert int(next_state.ball_velocity[0]) == -2
+    assert int(next_state.ball_velocity[0]) == 2
     assert bool(contains_jit(next_state))
+    assert not bool(
+        contains_jit(
+            next_state.replace(ball_position=next_state.ball_position.at[0].set(-1.0))
+        )
+    )
     assert gym_state_space["ball_position"].contains(
         np.asarray(next_state.ball_position)
     )
