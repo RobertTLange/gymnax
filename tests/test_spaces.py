@@ -214,3 +214,34 @@ def test_box_normalizes_shape_and_handles_python_sequences():
     assert not bool(space.contains([0.0, 0.5, 1.0]))
     with pytest.raises(TypeError):
         spaces.Box(-1.0, 1.0, 2)
+
+
+@pytest.mark.parametrize(
+    ("low", "high", "dtype"),
+    [
+        (0, 4, jnp.int32),
+        (-2, 2, jnp.int32),
+        (-3, 0, jnp.int32),
+        (0, 1, jnp.bool_),
+        (np.uint8(0), np.uint8(255), jnp.uint8),
+    ],
+)
+def test_box_sample_draws_every_integer_value_uniformly(low, high, dtype):
+    """Integer and boolean boxes include both bounds, as `contains` does."""
+    space = spaces.Box(low, high, (20_000,), dtype)
+    sample = np.asarray(jax.jit(space.sample)(jax.random.key(0)))
+    values, counts = np.unique(sample.astype(np.int64), return_counts=True)
+    expected = np.arange(int(low), int(high) + 1)
+    assert sample.dtype == np.dtype(dtype)
+    np.testing.assert_array_equal(values, expected)
+    np.testing.assert_allclose(counts / sample.size, 1 / expected.size, atol=0.02)
+    assert bool(space.contains(sample))
+
+
+def test_box_sample_respects_integer_array_bounds():
+    space = spaces.Box(jnp.array([0, 5, -3]), jnp.array([1, 7, -3]), (3,), jnp.int32)
+    samples = np.asarray(
+        jax.vmap(space.sample)(jax.random.split(jax.random.key(1), 3000))
+    )
+    for column, expected in enumerate(([0, 1], [5, 6, 7], [-3])):
+        np.testing.assert_array_equal(np.unique(samples[:, column]), expected)
