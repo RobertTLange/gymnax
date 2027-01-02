@@ -121,7 +121,23 @@ class Box(Space):
         )
 
     def sample(self, key: jax.Array) -> jax.Array:
-        """Sample an array uniformly between `low` and `high`."""
+        """Sample an array uniformly between `low` and `high`.
+
+        For integer and boolean dtypes every value in `[low, high]` is equally
+        likely, including both bounds.
+        """
+        if jnp.issubdtype(self.dtype, jnp.integer) or jnp.issubdtype(
+            self.dtype, jnp.bool_
+        ):
+            # The bounds are inclusive: draw from [low, high + 1) and round down.
+            # Work in float so that `high + 1` cannot wrap around for bounds given
+            # in the space's own integer dtype, such as `np.uint8(255)`.
+            low = jnp.ceil(jnp.asarray(self.low, dtype=float))
+            high = jnp.floor(jnp.asarray(self.high, dtype=float))
+            sample = jax.random.uniform(
+                key, shape=self.shape, minval=low, maxval=high + 1
+            )
+            return jnp.clip(jnp.floor(sample), low, high).astype(self.dtype)
         return jax.random.uniform(
             key, shape=self.shape, minval=self.low, maxval=self.high
         ).astype(self.dtype)
